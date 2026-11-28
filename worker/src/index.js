@@ -23,6 +23,14 @@
 //   POST   /admin/cards/suggest          { deck, kind?: "Cook" } -> suggested cards (30/day, needs AI)
 //   POST   /admin/cards                  { deck, label, text, recipe?, handwritten? } -> approves one card
 //   DELETE /admin/cards/:deck/:index
+//   POST   /admin/tasks/parse            { text } -> { task, preview } or { unsupported, reason }   (small model reads the request, 40/day)
+//   GET    /admin/tasks                  -> { tasks: [...], cron: last timer run (ms) or null, tz }
+//   POST   /admin/tasks                  { task } -> saved task (checked again here, the model never saves anything itself)
+//   POST   /admin/tasks/:id              { active } -> pause or resume
+//   POST   /admin/tasks/:id/run          -> runs it now, returns the report
+//   DELETE /admin/tasks/:id
+//   GET    /admin/reports                -> last 50 reports, newest first;  DELETE /admin/reports clears them
+//   Timer: add a Cron Trigger "*/15 * * * *" on the Worker; scheduled() runs tasks that are due.
 //   (the admin token cannot send messages: POST /messages returns 403 practitioner_required)
 //
 // Errors: 400 invalid_card | bad_reaction, 401 unauthorized, 403 forbidden | practitioner_required, 404 not_found,
@@ -295,6 +303,58 @@ export default {
           }
           return out({ error: "not_found" }, 404);
         }
+        if (parts[1] === "tasks") {
+          const tz = env.TASK_TZ || TASK_TZ;
+          let tasks = (await getJson(env, "tasks")) || [];
+          const save = () => env.SENSEE.put("tasks", JSON.stringify(tasks));
+          const view = (t) => ({ ...t, when: describeTask(t), nextText: t.next ? localText(t.next, tz) : "", lastText: t.last ? localText(t.last, tz) : "" });
+          if (request.method === "POST" && parts[2] === "parse") {
+            if (!env.AI) return out({ error: "ai_unavailable" }, 503);
+            const body = await readJson(request), text = clean(body.text, 300);
+            if (text.length < 4) return out({ error: "text_required" }, 400);
+            const key = "ai:tasks:" + today(), used = parseInt((await env.SENSEE.get(key)) || "0", 10);
+            if (used >= TASK_AI_LIMIT) return out({ error: "daily_limit" }, 429);
+            await env.SENSEE.put(key, String(used + 1), { expirationTtl: 172800 });
+            let raw = "";
+            try {
+              const res = await env.AI.run(env.AI_MODEL || AI_MODEL, { messages: [{ role: "system", content: taskSystem(tz) }, { role: "user", content: text }], max_tokens: 250, temperature: 0.1 });
+              raw = String((res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content))) || "");
+            } catch (e) { return out({ error: "ai_failed", detail: clean(e && e.message, 160) }, 502); }
+            let j = null; const m = /\{[\s\S]*\}/.exec(raw); try { j = m ? JSON.parse(m[0]) : null; } catch { j = null; }
+            if (!j) return out({ error: "ai_failed", detail: "The model's answer could not be read. Try rewording." }, 502);
+            if (!TASK_KINDS.includes(j.kind)) return out({ unsupported: true, reason: clean(j.reason, 160) || "I can schedule usage reports and reminders for now." });
+            const t = normTask(j);
+            if (!t) return out({ error: "ai_failed", detail: "The request was missing a time or date. Try adding one." }, 502);
+            t.request = text;
+            return out({ task: t, preview: describeTask(t) });
+          }
+          if (request.method === "GET" && !parts[2]) return out({ tasks: tasks.map(view), cron: Number(await env.SENSEE.get("cron:last")) || null, tz });
+          if (request.method === "POST" && !parts[2]) {
+            const body = await readJson(request), t = normTask(body.task || {});
+            if (!t) return out({ error: "invalid_task" }, 400);
+            if (tasks.length >= 20) return out({ error: "too_many_tasks" }, 409);
+            Object.assign(t, { id: randomId(8), created: Date.now(), active: true, request: clean(body.task && body.task.request, 300) });
+            t.next = nextRun(t, Date.now(), tz);
+            if (!t.next) return out({ error: "date_in_past" }, 400);
+            tasks.push(t); await save();
+            return out(view(t));
+          }
+          const t = tasks.find((x) => x.id === parts[2]);
+          if (!t) return out({ error: "not_found" }, 404);
+          if (request.method === "POST" && parts[3] === "run") { const rep = await runTask(env, t, tz); t.last = Date.now(); await save(); return out(rep); }
+          if (request.method === "POST" && !parts[3]) {
+            const body = await readJson(request);
+            if ("active" in body) { t.active = body.active !== false; t.next = t.active ? nextRun(t, Date.now(), tz) : null; if (t.active && !t.next) t.active = false; }
+            await save(); return out(view(t));
+          }
+          if (request.method === "DELETE" && !parts[3]) { tasks = tasks.filter((x) => x !== t); await save(); return out({ ok: true }); }
+          return out({ error: "not_found" }, 404);
+        }
+        if (parts[1] === "reports" && !parts[2]) {
+          if (request.method === "GET") return out((await getJson(env, "reports")) || []);
+          if (request.method === "DELETE") { await env.SENSEE.delete("reports"); return out({ ok: true }); }
+          return out({ error: "not_found" }, 404);
+        }
         if (parts[1] !== "practitioners") return out({ error: "not_found" }, 404);
         if (request.method === "GET" && !parts[2]) {
           const list = await env.SENSEE.list({ prefix: "p:" });
@@ -368,6 +428,9 @@ export default {
       return out({ error: "server_error" }, 500);
     }
   },
+
+  // Cron Trigger (set "*/15 * * * *" on the Worker): run any tasks that are due.
+  async scheduled(event, env, ctx) { ctx.waitUntil(runDueTasks(env)); },
 };
 
 const liveIndex = (list) => list.filter((r) => r.expires > Date.now() && Date.now() - r.created <= MAX_AGE_MS);   // also hides entries saved under an older, longer expiry
@@ -421,4 +484,130 @@ async function practitioner(token, env) {
   const given = await sha(pid + ":" + secret);
   const want = new Uint8Array((p.hash.match(/../g) || []).map((h) => parseInt(h, 16)));
   return sameBytes(given, want) ? { pid, name: p.name, clinic: p.clinic || "" } : null;
+}
+
+// ---------------------------------------------------------------- tasks: requests read by the small model, run on a timer
+const TASK_TZ = "America/Halifax";           // admin's local time for schedules (override with a TASK_TZ variable)
+const TASK_KINDS = ["usage_report", "reminder"];
+const TASK_AI_LIMIT = 40;
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const DECK_TITLES = { mind: "Mind", movement: "Movement", calm: "Calm", nourish: "Nourish", sleep: "Sleep", connect: "Connect" };
+function taskSystem(tz) {
+  const now = Date.now(), p = tzParts(now, tz);
+  const date = p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0");
+  return [
+    "You turn an admin's request into one scheduled task for the Sensee wellness app. Reply with a single JSON object and nothing else.",
+    'Fields: "kind": "usage_report" (a summary of app usage: visits, cards done per deck, practitioner messages, client reactions, AI drafts), "reminder" (a short note shown to the admin at a set time), or "unsupported" (anything else).',
+    '"title": a short name under 50 characters. "freq": "daily", "weekly" or "once". "time": 24-hour "HH:MM" in the admin\'s local time; use "08:00" if no time is given.',
+    '"weekday": a lowercase day name, only when freq is "weekly". "date": "YYYY-MM-DD", only when freq is "once"; work out dates like "tomorrow" or "next Friday" from today.',
+    '"days": for usage_report, how many past days to cover, 1 to 30 (1 for daily, 7 for weekly if not said). "note": for reminder, the reminder text, under 200 characters. "reason": for unsupported, one short sentence.',
+    "Today is " + WEEKDAYS[p.wd] + " " + date + " in the admin's time zone.",
+    'Example: "weekly usage summary every Monday at 9am" -> {"kind":"usage_report","title":"Weekly usage summary","freq":"weekly","weekday":"monday","time":"09:00","days":7}',
+  ].join(" ");
+}
+function normTask(j) {
+  if (!j || !TASK_KINDS.includes(j.kind)) return null;
+  const freq = ["daily", "weekly", "once"].includes(j.freq) ? j.freq : "daily";
+  const tm = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(String(j.time || "08:00"));
+  if (!tm) return null;
+  const t = { kind: j.kind, freq, time: tm[1].padStart(2, "0") + ":" + tm[2] };
+  t.title = clean(j.title, 50) || (j.kind === "reminder" ? "Reminder" : "Usage report");
+  if (freq === "weekly") { const w = typeof j.weekday === "number" ? j.weekday : WEEKDAYS.indexOf(String(j.weekday || "monday").toLowerCase().slice(0, 9)); t.weekday = w >= 0 && w <= 6 ? w : 1; }
+  if (freq === "once") { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j.date || ""))) return null; t.date = j.date; }
+  if (j.kind === "usage_report") { const d = parseInt(j.days, 10); t.days = d >= 1 && d <= 30 ? d : freq === "weekly" ? 7 : 1; }
+  if (j.kind === "reminder") { t.note = clean(j.note, 200) || t.title; if (/https?:|www\./i.test(t.note)) return null; }
+  return t;
+}
+function describeTask(t) {
+  const when = t.freq === "daily" ? "Every day at " + t.time : t.freq === "weekly" ? "Every " + WEEKDAYS[t.weekday].replace(/^./, (c) => c.toUpperCase()) + " at " + t.time : "Once on " + t.date + " at " + t.time;
+  return when + (t.kind === "usage_report" ? ", covering the last " + (t.days === 1 ? "day" : t.days + " days") : "");
+}
+function tzParts(ms, tz) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" });
+  const p = {}; for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, wd: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
+}
+function localToUtc(y, m, d, h, mi, tz) {
+  const want = Date.UTC(y, m - 1, d, h, mi); let t = want;
+  for (let i = 0; i < 3; i++) { const p = tzParts(t, tz); t += want - Date.UTC(p.y, p.m - 1, p.d, p.h, p.mi); }
+  return t;
+}
+const localText = (ms, tz) => new Date(ms).toLocaleString("en-CA", { timeZone: tz, weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function nextRun(t, after, tz) {
+  const [h, mi] = t.time.split(":").map(Number);
+  if (t.freq === "once") { const [y, m, d] = t.date.split("-").map(Number); const at = localToUtc(y, m, d, h, mi, tz); return at > after ? at : null; }
+  const p = tzParts(after, tz);
+  for (let k = 0; k < 9; k++) {
+    const day = new Date(Date.UTC(p.y, p.m - 1, p.d + k));
+    if (t.freq === "weekly" && day.getUTCDay() !== t.weekday) continue;
+    const at = localToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), h, mi, tz);
+    if (at > after) return at;
+  }
+  return null;
+}
+async function usageTotals(env, days) {
+  const read = async (i) => { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); return { day: d, ...((await getJson(env, "u:" + d)) || {}) }; };
+  const cur = [], prev = [];
+  for (let i = 1; i <= days; i++) cur.push(await read(i));
+  for (let i = days + 1; i <= days * 2; i++) prev.push(await read(i));
+  const sum = (list) => {
+    const s = { visits: 0, done: 0, byDeck: {}, messages: 0, helpful: 0, tried: 0, help: 0, drafts: 0, suggestions: 0, approved: 0 };
+    for (const u of list) {
+      for (const k of ["visits", "messages", "drafts", "suggestions", "approved"]) s[k] += u[k] || 0;
+      for (const [k, v] of Object.entries(u.done || {})) { s.byDeck[k] = (s.byDeck[k] || 0) + v; s.done += v; }
+      const r = u.reactions || {}; s.helpful += r.helpful || 0; s.tried += r.tried || 0; s.help += r.help || 0;
+    }
+    return s;
+  };
+  return { from: cur[cur.length - 1].day, to: cur[0].day, cur: sum(cur), prev: sum(prev) };
+}
+function usageLines(r) {
+  const c = r.cur, p = r.prev, ch = (a, b) => (b ? (a >= b ? "+" : "") + Math.round(((a - b) / b) * 100) + "%" : a ? "new" : "same");
+  const decks = USAGE_DECKS.map((d) => [DECK_TITLES[d], c.byDeck[d] || 0]).sort((a, b) => b[1] - a[1]);
+  return [
+    "Visits: " + c.visits + " (" + ch(c.visits, p.visits) + ")",
+    "Cards done: " + c.done + " (" + ch(c.done, p.done) + ")" + (c.done ? ". Most: " + decks[0][0] + " " + decks[0][1] + ", least: " + decks[5][0] + " " + decks[5][1] : ""),
+    "By deck: " + decks.map((d) => d[0] + " " + d[1]).join(", "),
+    "Practitioner messages: " + c.messages + " (" + ch(c.messages, p.messages) + ")",
+    "Client reactions: " + c.helpful + " helpful, " + c.tried + " tried it, " + c.help + " need help",
+    "AI drafts " + c.drafts + ", card suggestions " + c.suggestions + ", cards approved " + c.approved,
+  ];
+}
+async function runTask(env, t, tz) {
+  const rep = { id: randomId(8), task: t.id, title: t.title, created: Date.now(), when: localText(Date.now(), tz), kind: t.kind, summary: "", lines: [] };
+  if (t.kind === "reminder") rep.summary = t.note;
+  else {
+    const r = await usageTotals(env, t.days || 1);
+    rep.period = r.from === r.to ? r.from : r.from + " to " + r.to;
+    rep.lines = usageLines(r);
+    rep.summary = "Period " + rep.period + " (UTC days), compared with the " + (t.days === 1 ? "day" : t.days + " days") + " before: " + r.cur.visits + " visits and " + r.cur.done + " cards done.";
+    if (env.AI) {
+      try {
+        const res = await env.AI.run(env.AI_MODEL || AI_MODEL, {
+          messages: [
+            { role: "system", content: "You write a two-sentence plain-language summary of a small wellness app's usage numbers for its owner. Use only the numbers given. Mention the biggest change. No advice, no lists, no links, no emojis." },
+            { role: "user", content: "Period " + rep.period + ", compared with the same length of time just before.\n" + rep.lines.join("\n") },
+          ], max_tokens: 140, temperature: 0.3,
+        });
+        const s = clean(String((res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content))) || ""), 320);
+        if (s.length > 20 && !/https?:|www\./i.test(s)) rep.summary = s;
+      } catch (e) { console.error("report summary failed:", e && e.message); }
+    }
+  }
+  const list = (await getJson(env, "reports")) || [];
+  list.unshift(rep);
+  await env.SENSEE.put("reports", JSON.stringify(list.slice(0, 50)), { expirationTtl: 90 * 86400 });
+  return rep;
+}
+async function runDueTasks(env) {
+  const tz = env.TASK_TZ || TASK_TZ, now = Date.now();
+  const tasks = (await getJson(env, "tasks")) || [];
+  let changed = false;
+  for (const t of tasks) {
+    if (!t.active || !t.next || t.next > now) continue;
+    try { await runTask(env, t, tz); t.lastOk = true; } catch (e) { t.lastOk = false; console.error("task failed:", t.id, e && e.message); }
+    t.last = now; t.next = t.freq === "once" ? null : nextRun(t, now, tz); if (!t.next) t.active = false; changed = true;
+  }
+  if (changed) await env.SENSEE.put("tasks", JSON.stringify(tasks));
+  if (new Date(now).getUTCMinutes() < 15 || changed) await env.SENSEE.put("cron:last", String(now));   // heartbeat about once an hour
 }

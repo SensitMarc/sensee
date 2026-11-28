@@ -35,6 +35,15 @@
   #alert[hidden] { display:none; }
   details summary { cursor:pointer; font-weight:600; }
   #msg { margin:0; min-height:1.5em; color:var(--muted); font-weight:600; }
+  .preview { border:2px dashed var(--accent); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .preview[hidden] { display:none; }
+  .preview label { display:flex; flex-direction:column; gap:2px; font-size:.9rem; color:var(--muted); flex:1 1 120px; }
+  .preview label[hidden] { display:none; }
+  .preview input, .preview select { flex:none; width:100%; }
+  .rep { flex-direction:column; align-items:stretch; }
+  .rep .lines { white-space:pre-line; color:var(--muted); font-size:.9rem; margin-top:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips button { font-weight:500; padding:4px 10px; font-size:.9rem; }
 </style>
 </head>
 <body>
@@ -45,6 +54,34 @@
     <label for="token"><b>Admin token</b></label>
     <div class="row"><input id="token" type="password" autocomplete="off" placeholder="Admin token"><button id="load" class="ghost" type="button">Load accounts</button></div>
     <p id="msg" aria-live="polite"></p>
+  </section>
+  <section>
+    <h2>Tasks</h2>
+    <p class="hint">Ask in plain words. The small model turns your request into a task, and nothing is scheduled until you tap Save. It can do usage reports and reminders. Times are in <span id="tz">Halifax</span> time.</p>
+    <div class="chips" id="tIdeas">
+      <button type="button" class="ghost">Usage report every morning at 8</button>
+      <button type="button" class="ghost">Weekly summary every Monday at 9</button>
+      <button type="button" class="ghost">Remind me Friday at 4pm to approve new cards</button>
+    </div>
+    <textarea id="tReq" rows="2" maxlength="300" placeholder="What should Sensee do, and when?"></textarea>
+    <div class="row"><button id="tAsk" type="button">Make a task</button></div>
+    <div class="preview" id="tPrev" hidden>
+      <b id="tpTitle"></b>
+      <div class="row">
+        <label>Repeats<select id="tpFreq"><option value="daily">Every day</option><option value="weekly">Every week</option><option value="once">Once</option></select></label>
+        <label id="tpWdL">Day<select id="tpWd"><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+        <label id="tpDateL">Date<input id="tpDate" type="date"></label>
+        <label>Time<input id="tpTime" type="time"></label>
+        <label id="tpDaysL">Days covered<input id="tpDays" type="number" min="1" max="30"></label>
+      </div>
+      <label id="tpNoteL">Reminder<input id="tpNote" type="text" maxlength="200"></label>
+      <div class="row"><button id="tSave" type="button">Save task</button><button id="tCancel" type="button" class="ghost">Cancel</button></div>
+    </div>
+    <p id="tMsg" class="hint" aria-live="polite"></p>
+    <ul id="tList"></ul>
+    <p class="hint" id="cronHint"></p>
+    <div class="row" style="justify-content:space-between"><h2>Reports</h2><button id="rClear" type="button" class="ghost">Clear reports</button></div>
+    <ul id="rList"><li>Load your token above to see reports.</li></ul>
   </section>
   <section>
     <h2>New practitioner</h2>
@@ -127,7 +164,79 @@ async function load() {
     $("msg").textContent = rows.length ? "" : "No practitioners yet.";
   } catch (e) { $("msg").textContent = e.message; }
 }
-$("load").addEventListener("click", () => { load(); loadPool(); });
+$("load").addEventListener("click", () => { load(); loadPool(); loadTasks(); });
+// ---------------------------------------------------------------- tasks
+let draft = null;
+const tMsg = t => { $("tMsg").textContent = t; };
+const ERR = { ai_unavailable: "The AI binding isn't set up on the Worker.", daily_limit: "That's the limit of 40 task requests for today.", invalid_task: "That task isn't complete. Check the time and date.", date_in_past: "That date and time have already passed.", too_many_tasks: "You already have 20 tasks. Delete one first.", text_required: "Type what you'd like first." };
+function syncPrev() {
+  const f = $("tpFreq").value, rep = draft && draft.kind === "usage_report";
+  $("tpWdL").hidden = f !== "weekly"; $("tpDateL").hidden = f !== "once"; $("tpDaysL").hidden = !rep; $("tpNoteL").hidden = rep;
+}
+function showDraft(t) {
+  draft = t; $("tPrev").hidden = false;
+  $("tpTitle").textContent = (t.kind === "usage_report" ? "Usage report: " : "Reminder: ") + t.title;
+  $("tpFreq").value = t.freq; $("tpWd").value = String(t.weekday != null ? t.weekday : 1); $("tpDate").value = t.date || "";
+  $("tpTime").value = t.time; $("tpDays").value = t.days || 1; $("tpNote").value = t.note || ""; syncPrev();
+}
+$("tpFreq").addEventListener("change", syncPrev);
+$("tIdeas").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("tReq").value = b.textContent; $("tReq").focus(); } });
+$("tAsk").addEventListener("click", async () => {
+  const text = $("tReq").value.trim(); if (!text) { tMsg(ERR.text_required); return; }
+  $("tAsk").disabled = true; tMsg("Reading your request\u2026"); $("tPrev").hidden = true;
+  try {
+    const r = await call("POST", "/admin/tasks/parse", { text });
+    if (r.unsupported) tMsg("Can't do that one yet: " + r.reason);
+    else { showDraft(r.task); tMsg("Here's what I understood: " + r.preview + ". Adjust anything, then Save."); }
+  } catch (e) { tMsg(ERR[e.message] || e.message); }
+  $("tAsk").disabled = false;
+});
+$("tCancel").addEventListener("click", () => { $("tPrev").hidden = true; draft = null; tMsg(""); });
+$("tSave").addEventListener("click", async () => {
+  if (!draft) return;
+  const t = Object.assign({}, draft, { freq: $("tpFreq").value, time: $("tpTime").value, days: +$("tpDays").value || 1 });
+  if (t.freq === "weekly") t.weekday = +$("tpWd").value; else delete t.weekday;
+  if (t.freq === "once") t.date = $("tpDate").value; else delete t.date;
+  if (t.kind === "reminder") t.note = $("tpNote").value.trim();
+  try { const s = await call("POST", "/admin/tasks", { task: t }); $("tPrev").hidden = true; draft = null; $("tReq").value = ""; tMsg("Saved. Next run: " + s.nextText + "."); loadTasks(); }
+  catch (e) { tMsg(ERR[e.message] || e.message); }
+});
+async function loadTasks() {
+  try {
+    const r = await call("GET", "/admin/tasks"), ul = $("tList"); ul.textContent = "";
+    $("tz").textContent = (r.tz || "").split("/").pop().replace(/_/g, " ");
+    r.tasks.forEach(t => {
+      const li = document.createElement("li"), d = document.createElement("div"), sm = document.createElement("small");
+      d.textContent = t.title; sm.textContent = t.when + ". " + (t.active ? "Next: " + t.nextText + "." : "Paused.") + (t.lastText ? " Last ran " + t.lastText + (t.lastOk === false ? " (failed)." : ".") : "");
+      d.appendChild(sm);
+      const box = document.createElement("div"); box.className = "row";
+      box.append(
+        mkBtn("Run now", false, async () => { tMsg("Running\u2026"); try { await call("POST", "/admin/tasks/" + t.id + "/run"); tMsg("Done. See Reports."); loadTasks(); } catch (e) { tMsg(e.message); } }),
+        mkBtn(t.active ? "Pause" : "Resume", true, async () => { try { await call("POST", "/admin/tasks/" + t.id, { active: !t.active }); loadTasks(); } catch (e) { tMsg(e.message); } }),
+        mkBtn("Delete", true, async () => { if (!confirm("Delete the task \u201c" + t.title + "\u201d?")) return; try { await call("DELETE", "/admin/tasks/" + t.id); loadTasks(); } catch (e) { tMsg(e.message); } }));
+      li.append(d, box); ul.appendChild(li);
+    });
+    if (!r.tasks.length) { const li = document.createElement("li"); li.textContent = "No tasks yet."; ul.appendChild(li); }
+    const age = r.cron ? (Date.now() - r.cron) / 60000 : null;
+    $("cronHint").textContent = r.tasks.some(t => t.active) && (age === null || age > 90) ? "The timer hasn't run recently, so scheduled tasks won't fire. In Cloudflare, add a Cron Trigger of */15 * * * * to this Worker (Settings, Triggers). Run now still works." : "";
+    loadReports();
+  } catch (e) { tMsg(e.message); }
+}
+async function loadReports() {
+  try {
+    const list = await call("GET", "/admin/reports"), ul = $("rList"); ul.textContent = "";
+    list.forEach((rep, i) => {
+      const li = document.createElement("li"); li.className = "rep";
+      const head = document.createElement("div"), sm = document.createElement("small"); head.textContent = rep.title; sm.textContent = rep.when + (rep.period ? " \u00b7 " + rep.period : ""); head.appendChild(sm);
+      const p = document.createElement("div"); p.textContent = rep.summary;
+      li.append(head, p);
+      if (rep.lines && rep.lines.length) { const det = document.createElement("details"); if (i === 0) det.open = true; const s = document.createElement("summary"); s.textContent = "Numbers"; const l = document.createElement("div"); l.className = "lines"; l.textContent = rep.lines.join("\n"); det.append(s, l); li.appendChild(det); }
+      ul.appendChild(li);
+    });
+    if (!list.length) { const li = document.createElement("li"); li.textContent = "No reports yet. Tap Run now on a task to make one."; ul.appendChild(li); }
+  } catch (e) { tMsg(e.message); }
+}
+$("rClear").addEventListener("click", async () => { if (!confirm("Clear all reports?")) return; try { await call("DELETE", "/admin/reports"); loadReports(); } catch (e) { tMsg(e.message); } });
 const recipeText = r => r ? r.time + "\nYou will need: " + r.items.join("; ") + "\nSteps: " + r.steps.map((s, i) => (i + 1) + ") " + s).join(" ") : "";
 const cardRow = (label, text, buttons, recipe) => {
   const li = document.createElement("li");
