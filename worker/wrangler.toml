@@ -1,16 +1,30 @@
-name = "sensee-messages"
+name = "sensee-api"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
-# Practitioner accounts and short-lived client messages.
-# Create with:  npx wrangler kv namespace create SENSEE
-# then paste the id it prints below.
+# Keep variables and secrets already set in the Cloudflare dashboard (ADMIN_TOKEN, AI_MODEL, TASK_TZ...).
+keep_vars = true
+
+# Practitioner accounts, messages, cards, usage counts, tasks and reports.
 [[kv_namespaces]]
 binding = "SENSEE"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "36d24bef2f8842dbbfec42ef1c37064b"
 
-# Small language model for "Draft with Sensee" (Cloudflare Workers AI).
+# Small language model (Cloudflare Workers AI).
 [ai]
 binding = "AI"
+
+# Sender address for emailed task reports. Must be on a domain with Email Routing (sensee.ca).
+[vars]
+MAIL_FROM = "hello@sensee.ca"
+
+# Emailed task reports. Can only send to this verified Email Routing destination.
+[[send_email]]
+name = "MAIL"
+destination_address = "sensitlabs@gmail.com"
+
+# Runs scheduled tasks every 15 minutes.
+[triggers]
+crons = ["*/15 * * * *"]
 
 # Secret (never put in this file):  npx wrangler secret put ADMIN_TOKEN
