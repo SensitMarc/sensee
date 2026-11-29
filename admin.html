@@ -140,7 +140,7 @@ async function call(method, path, body) {
   const r = await fetch(API + path, { method, headers: hdr(), body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) throw new Error("Wrong or missing admin token.");
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || "Request failed.");
+  if (!r.ok) { const er = new Error(data.detail ? "The model didn\u2019t answer clearly (" + data.detail + "). Try again or reword." : (data.error || "Request failed.")); er.code = data.error; throw er; }
   return data;
 }
 async function load() {

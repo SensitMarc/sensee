@@ -315,16 +315,20 @@ export default {
             const key = "ai:tasks:" + today(), used = parseInt((await env.SENSEE.get(key)) || "0", 10);
             if (used >= TASK_AI_LIMIT) return out({ error: "daily_limit" }, 429);
             await env.SENSEE.put(key, String(used + 1), { expirationTtl: 172800 });
-            let raw = "";
+            // The small model reads the request; a simple rule reader backs it up when the model's answer is unusable.
+            let j = null;
             try {
               const res = await env.AI.run(env.AI_MODEL || AI_MODEL, { messages: [{ role: "system", content: taskSystem(tz) }, { role: "user", content: text }], max_tokens: 250, temperature: 0.1 });
-              raw = String((res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content))) || "");
-            } catch (e) { return out({ error: "ai_failed", detail: clean(e && e.message, 160) }, 502); }
-            let j = null; const m = /\{[\s\S]*\}/.exec(raw); try { j = m ? JSON.parse(m[0]) : null; } catch { j = null; }
-            if (!j) return out({ error: "ai_failed", detail: "The model's answer could not be read. Try rewording." }, 502);
-            if (!TASK_KINDS.includes(j.kind)) return out({ unsupported: true, reason: clean(j.reason, 160) || "I can schedule usage reports and reminders for now." });
-            const t = normTask(j);
-            if (!t) return out({ error: "ai_failed", detail: "The request was missing a time or date. Try adding one." }, 502);
+              const r0 = res && res.response;
+              j = r0 && typeof r0 === "object" ? r0 : looseJson(String(r0 || (res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content) || ""));
+            } catch (e) { console.error("task parse model error:", e && e.message); }
+            const rules = ruleTask(text, tz);
+            let t = j && TASK_KINDS.includes(j.kind) ? normTask(j) : null;
+            if (!t && rules) t = normTask(rules);
+            if (!t) {
+              if (j && j.kind === "unsupported") return out({ unsupported: true, reason: clean(j.reason, 160) || "I can schedule usage reports and reminders for now." });
+              return out({ unsupported: true, reason: "I couldn't tell what to schedule. Try something like \"usage report every morning at 8\" or \"remind me Friday at 4pm to approve cards\"." });
+            }
             t.request = text;
             return out({ task: t, preview: describeTask(t) });
           }
@@ -610,4 +614,47 @@ async function runDueTasks(env) {
   }
   if (changed) await env.SENSEE.put("tasks", JSON.stringify(tasks));
   if (new Date(now).getUTCMinutes() < 15 || changed) await env.SENSEE.put("cron:last", String(now));   // heartbeat about once an hour
+}
+
+// Reads the first {...} in a model answer, forgiving common slips (smart or single quotes, bare keys, trailing commas).
+function looseJson(raw) {
+  const m = /\{[\s\S]*\}/.exec(String(raw || "")); if (!m) return null;
+  let s = m[0];
+  try { return JSON.parse(s); } catch {}
+  s = s.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  if (!/"/.test(s)) s = s.replace(/'/g, '"');
+  s = s.replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g, '$1"$2":').replace(/,\s*([}\]])/g, "$1");
+  try { return JSON.parse(s); } catch { return null; }
+}
+// Backup reader for plain requests: "usage report every morning at 8", "weekly summary Mondays 9am", "remind me tomorrow at 4pm to approve cards".
+function ruleTask(text, tz) {
+  const s = " " + String(text).toLowerCase().replace(/\s+/g, " ") + " ";
+  const kind = /\bremind/.test(s) ? "reminder" : /(report|summar|usage|stats|statistic|numbers|digest|activity|how many)/.test(s) ? "usage_report" : null;
+  if (!kind) return null;
+  const t = { kind };
+  let tm = /\bat (\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?\b/.exec(s) || /\b(\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\.|p\.m\.)\b/.exec(s) || /\b(\d{1,2}):(\d{2})\b/.exec(s);
+  if (tm) { let h = +tm[1] % 24; const ap = (tm[3] || "").replace(/\./g, ""); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0; t.time = String(h).padStart(2, "0") + ":" + (tm[2] || "00"); }
+  else t.time = /noon|midday/.test(s) ? "12:00" : /evening/.test(s) ? "18:00" : /night/.test(s) ? "20:00" : /afternoon/.test(s) ? "14:00" : "08:00";
+  const wd = WEEKDAYS.findIndex((d) => new RegExp("\\b" + d + "s?\\b").test(s));
+  const p = tzParts(Date.now(), tz), ymd = (k) => { const d = new Date(Date.UTC(p.y, p.m - 1, p.d + k)); return d.toISOString().slice(0, 10); };
+  if (/every day|daily|each day|every (morning|evening|night|afternoon)|each (morning|evening)/.test(s)) t.freq = "daily";
+  else if (/weekly|every week|each week/.test(s) || (wd >= 0 && /(every|each) /.test(s)) || (wd >= 0 && new RegExp(WEEKDAYS[wd] + "s\\b").test(s))) { t.freq = "weekly"; t.weekday = wd >= 0 ? wd : 1; }
+  else if (/\btomorrow\b/.test(s)) { t.freq = "once"; t.date = ymd(1); }
+  else if (/\b(today|tonight)\b/.test(s)) { t.freq = "once"; t.date = ymd(0); }
+  else if (wd >= 0) {
+    if (kind === "usage_report") { t.freq = "weekly"; t.weekday = wd; }
+    else { t.freq = "once"; let k = (wd - p.wd + 7) % 7; if (k === 0) k = 7; t.date = ymd(k); }
+  } else t.freq = kind === "reminder" ? "once" : "daily";
+  if (t.freq === "once" && !t.date) t.date = ymd(0);
+  if (kind === "usage_report") {
+    const d = /(\d{1,2}) ?days?\b/.exec(s);
+    t.days = d ? +d[1] : /month/.test(s) ? 30 : t.freq === "weekly" || /week/.test(s) ? 7 : 1;
+    t.title = (t.freq === "weekly" ? "Weekly" : t.freq === "daily" ? "Daily" : "One-time") + " usage report";
+  } else {
+    const tx = String(text).replace(/\s+/g, " "), n = /remind(?: me)?\b.*?\bto (.+)/i.exec(tx) || /remind(?: me)? (.+)/i.exec(tx);
+    let note = (n ? n[1] : String(text)).replace(/\b(every|each|on|at|this|next|tomorrow|today|tonight)\b[^,.]*?(\d{1,2}(:\d{2})? ?(am|pm|a\.m\.|p\.m\.)?|day|week|morning|evening|night|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/gi, "").replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "");
+    t.note = (note || String(text)).slice(0, 200); t.note = t.note.charAt(0).toUpperCase() + t.note.slice(1);
+    t.title = ("Reminder: " + t.note).slice(0, 50);
+  }
+  return t;
 }
