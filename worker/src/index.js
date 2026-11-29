@@ -1,3 +1,5 @@
+import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (send_email) binding is set up
+
 // Sensee messages: practitioner accounts + short-lived personal messages for clients.
 // Every route, with who may call it. Send "Authorization: Bearer <token>" where a token is needed.
 //
@@ -98,7 +100,7 @@ async function aiText(env, system, user, maxTokens, temperature) {
 const DECKS = ["mind", "movement", "calm", "nourish", "sleep", "connect"];
 const ID_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
 
-export default {
+const worker = {
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
     const cors = {
@@ -158,7 +160,12 @@ export default {
         if (!m || Date.now() - m.created > MAX_AGE_MS) return out({ error: "not_found" }, 404);
         const have = m.react || [];
         if (!have.includes(body.r)) {
-          track({ reactions: { [body.r]: 1 } });
+          track(body.r === "help" ? { reactions: { help: 1 }, helpByPid: { [m.pid]: 1 } } : { reactions: { [body.r]: 1 } });
+          if (body.r === "help") {   // kept 14 days for the "need help" alert task: practitioner, client first name, deck, time
+            const al = (await getJson(env, "alerts")) || [];
+            al.unshift({ at: Date.now(), pid: m.pid, from: m.from, to: m.to || "", deck: m.deck });
+            await env.SENSEE.put("alerts", JSON.stringify(al.slice(0, 100)), { expirationTtl: 14 * 86400 });
+          }
           m.react = have.concat(body.r);
           const left = Math.max(60, Math.ceil((m.created + MAX_AGE_MS - Date.now()) / 1000));   // keep the original expiry
           await env.SENSEE.put(key, JSON.stringify(m), { expirationTtl: left });
@@ -329,15 +336,16 @@ export default {
               if (j && j.kind === "unsupported") return out({ unsupported: true, reason: clean(j.reason, 160) || "I can schedule usage reports and reminders for now." });
               return out({ unsupported: true, reason: "I couldn't tell what to schedule. Try something like \"usage report every morning at 8\" or \"remind me Friday at 4pm to approve cards\"." });
             }
+            if (/\be-?mail\b/i.test(text)) t.email = true;
             t.request = text;
             return out({ task: t, preview: describeTask(t) });
           }
-          if (request.method === "GET" && !parts[2]) return out({ tasks: tasks.map(view), cron: Number(await env.SENSEE.get("cron:last")) || null, tz });
+          if (request.method === "GET" && !parts[2]) return out({ tasks: tasks.map(view), cron: Number(await env.SENSEE.get("cron:last")) || null, tz, email: !!(env.MAIL && env.MAIL_FROM) });
           if (request.method === "POST" && !parts[2]) {
             const body = await readJson(request), t = normTask(body.task || {});
             if (!t) return out({ error: "invalid_task" }, 400);
             if (tasks.length >= 20) return out({ error: "too_many_tasks" }, 409);
-            Object.assign(t, { id: randomId(8), created: Date.now(), active: true, request: clean(body.task && body.task.request, 300) });
+            Object.assign(t, { id: randomId(8), created: Date.now(), active: true, seen: Date.now(), request: clean(body.task && body.task.request, 300) });
             t.next = nextRun(t, Date.now(), tz);
             if (!t.next) return out({ error: "date_in_past" }, 400);
             tasks.push(t); await save();
@@ -345,9 +353,10 @@ export default {
           }
           const t = tasks.find((x) => x.id === parts[2]);
           if (!t) return out({ error: "not_found" }, 404);
-          if (request.method === "POST" && parts[3] === "run") { const rep = await runTask(env, t, tz); t.last = Date.now(); await save(); return out(rep); }
+          if (request.method === "POST" && parts[3] === "run") { const rep = await runTask(env, t, tz, true); t.last = Date.now(); await save(); return out(rep); }
           if (request.method === "POST" && !parts[3]) {
             const body = await readJson(request);
+            if ("email" in body) t.email = body.email === true;
             if ("active" in body) { t.active = body.active !== false; t.next = t.active ? nextRun(t, Date.now(), tz) : null; if (t.active && !t.next) t.active = false; }
             await save(); return out(view(t));
           }
@@ -405,7 +414,7 @@ export default {
           idx.push({ id, to, deck, created, expires: created + MAX_AGE_MS });
           // The index key expires on its own too, so client first names never outlive the newest message.
           await env.SENSEE.put("idx:" + who.pid, JSON.stringify(idx.slice(-MAX_INDEX)), { expirationTtl: TTL_SECONDS });
-          track({ messages: 1 });
+          track({ messages: 1, byPid: { [who.pid]: 1 } });
           return out({ id, expires: created + TTL_SECONDS * 1000 });
         }
         if (request.method === "GET" && !parts[1]) {
@@ -436,6 +445,7 @@ export default {
   // Cron Trigger (set "*/15 * * * *" on the Worker): run any tasks that are due.
   async scheduled(event, env, ctx) { ctx.waitUntil(runDueTasks(env)); },
 };
+export default worker;
 
 const liveIndex = (list) => list.filter((r) => r.expires > Date.now() && Date.now() - r.created <= MAX_AGE_MS);   // also hides entries saved under an older, longer expiry
 async function saveIndex(env, pid, idx) {
@@ -492,7 +502,8 @@ async function practitioner(token, env) {
 
 // ---------------------------------------------------------------- tasks: requests read by the small model, run on a timer
 const TASK_TZ = "America/Halifax";           // admin's local time for schedules (override with a TASK_TZ variable)
-const TASK_KINDS = ["usage_report", "reminder"];
+const TASK_KINDS = ["usage_report", "reminder", "supply_check", "card_ideas", "help_alert", "practitioner_activity"];
+const KIND_NAMES = { usage_report: "Usage report", reminder: "Reminder", supply_check: "Card supply check", card_ideas: "Card ideas", help_alert: "Need-help alert", practitioner_activity: "Practitioner activity" };
 const TASK_AI_LIMIT = 40;
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const DECK_TITLES = { mind: "Mind", movement: "Movement", calm: "Calm", nourish: "Nourish", sleep: "Sleep", connect: "Connect" };
@@ -501,8 +512,8 @@ function taskSystem(tz) {
   const date = p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0");
   return [
     "You turn an admin's request into one scheduled task for the Sensee wellness app. Reply with a single JSON object and nothing else.",
-    'Fields: "kind": "usage_report" (a summary of app usage: visits, cards done per deck, practitioner messages, client reactions, AI drafts), "reminder" (a short note shown to the admin at a set time), or "unsupported" (anything else).',
-    '"title": a short name under 50 characters. "freq": "daily", "weekly" or "once". "time": 24-hour "HH:MM" in the admin\'s local time; use "08:00" if no time is given.',
+    'Fields: "kind": one of "usage_report" (summary of app usage: visits, cards done per deck, messages, reactions), "reminder" (a short note shown to the admin at a set time), "supply_check" (warn when a card deck is running out of fresh daily cards), "card_ideas" (draft new cards for a deck to approve), "help_alert" (list clients who tapped need help on a practitioner message), "practitioner_activity" (which practitioners sent messages and who has been quiet), or "unsupported" (anything else).',
+    '"title": a short name under 50 characters. "freq": "hourly", "daily", "weekly" or "once". "time": 24-hour "HH:MM" in the admin\'s local time; use "08:00" if no time is given. "deck": for card_ideas, one of mind, movement, calm, nourish, sleep, connect, or "lowest" if not named. "email": true if the admin asks to be emailed.',
     '"weekday": a lowercase day name, only when freq is "weekly". "date": "YYYY-MM-DD", only when freq is "once"; work out dates like "tomorrow" or "next Friday" from today.',
     '"days": for usage_report, how many past days to cover, 1 to 30 (1 for daily, 7 for weekly if not said). "note": for reminder, the reminder text, under 200 characters. "reason": for unsupported, one short sentence.',
     "Today is " + WEEKDAYS[p.wd] + " " + date + " in the admin's time zone.",
@@ -511,20 +522,25 @@ function taskSystem(tz) {
 }
 function normTask(j) {
   if (!j || !TASK_KINDS.includes(j.kind)) return null;
-  const freq = ["daily", "weekly", "once"].includes(j.freq) ? j.freq : "daily";
+  const freq = ["hourly", "daily", "weekly", "once"].includes(j.freq) ? j.freq : "daily";
   const tm = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(String(j.time || "08:00"));
   if (!tm) return null;
   const t = { kind: j.kind, freq, time: tm[1].padStart(2, "0") + ":" + tm[2] };
-  t.title = clean(j.title, 50) || (j.kind === "reminder" ? "Reminder" : "Usage report");
+  t.title = clean(j.title, 50) || KIND_NAMES[j.kind];
   if (freq === "weekly") { const w = typeof j.weekday === "number" ? j.weekday : WEEKDAYS.indexOf(String(j.weekday || "monday").toLowerCase().slice(0, 9)); t.weekday = w >= 0 && w <= 6 ? w : 1; }
   if (freq === "once") { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(j.date || ""))) return null; t.date = j.date; }
   if (j.kind === "usage_report") { const d = parseInt(j.days, 10); t.days = d >= 1 && d <= 30 ? d : freq === "weekly" ? 7 : 1; }
   if (j.kind === "reminder") { t.note = clean(j.note, 200) || t.title; if (/https?:|www\./i.test(t.note)) return null; }
+  if (j.kind === "card_ideas") t.deck = USAGE_DECKS.includes(j.deck) ? j.deck : "lowest";
+  if (j.kind === "practitioner_activity") { const d = parseInt(j.days, 10); t.days = d >= 1 && d <= 30 ? d : 7; }
+  if (j.email === true) t.email = true;
+  if (!clean(j.title, 50)) t.title = KIND_NAMES[j.kind] + (t.deck && t.deck !== "lowest" ? ": " + DECK_TITLES[t.deck] : "");
   return t;
 }
 function describeTask(t) {
-  const when = t.freq === "daily" ? "Every day at " + t.time : t.freq === "weekly" ? "Every " + WEEKDAYS[t.weekday].replace(/^./, (c) => c.toUpperCase()) + " at " + t.time : "Once on " + t.date + " at " + t.time;
-  return when + (t.kind === "usage_report" ? ", covering the last " + (t.days === 1 ? "day" : t.days + " days") : "");
+  const when = t.freq === "hourly" ? "Every hour at :" + t.time.slice(3) : t.freq === "daily" ? "Every day at " + t.time : t.freq === "weekly" ? "Every " + WEEKDAYS[t.weekday].replace(/^./, (c) => c.toUpperCase()) + " at " + t.time : "Once on " + t.date + " at " + t.time;
+  return KIND_NAMES[t.kind] + ". " + when + (t.kind === "usage_report" || t.kind === "practitioner_activity" ? ", covering the last " + (t.days === 1 ? "day" : t.days + " days") : "") +
+    (t.kind === "card_ideas" ? ", for " + (t.deck === "lowest" ? "the deck lowest on cards" : DECK_TITLES[t.deck]) : "") + (t.email ? ", also emailed" : "");
 }
 function tzParts(ms, tz) {
   const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" });
@@ -541,6 +557,7 @@ function nextRun(t, after, tz) {
   const [h, mi] = t.time.split(":").map(Number);
   if (t.freq === "once") { const [y, m, d] = t.date.split("-").map(Number); const at = localToUtc(y, m, d, h, mi, tz); return at > after ? at : null; }
   const p = tzParts(after, tz);
+  if (t.freq === "hourly") { let at = localToUtc(p.y, p.m, p.d, p.h, mi, tz); while (at <= after) at += 3600000; return at; }
   for (let k = 0; k < 9; k++) {
     const day = new Date(Date.UTC(p.y, p.m - 1, p.d + k));
     if (t.freq === "weekly" && day.getUTCDay() !== t.weekday) continue;
@@ -577,10 +594,40 @@ function usageLines(r) {
     "AI drafts " + c.drafts + ", card suggestions " + c.suggestions + ", cards approved " + c.approved,
   ];
 }
-async function runTask(env, t, tz) {
+async function runTask(env, t, tz, manual) {
   const rep = { id: randomId(8), task: t.id, title: t.title, created: Date.now(), when: localText(Date.now(), tz), kind: t.kind, summary: "", lines: [] };
+  let quiet = false;   // scheduled checks with nothing to say don't file a report
   if (t.kind === "reminder") rep.summary = t.note;
-  else {
+  else if (t.kind === "supply_check") {
+    const s = await supply(env, tz), low = s.filter((d) => d.left < SUPPLY_WARN);
+    rep.lines = s.map((d) => d.name + ": " + (d.left === 0 ? "repeating now" : d.left + " fresh day" + (d.left === 1 ? "" : "s") + " left") + (d.left < SUPPLY_WARN ? (d.left < 7 ? " (urgent)" : " (low)") : ""));
+    rep.summary = low.length ? low.map((d) => d.name).join(", ") + (low.length === 1 ? " needs" : " need") + " new cards soon. Approve more so clients keep getting something new." : "Every deck has at least " + SUPPLY_WARN + " days of fresh cards.";
+    quiet = !low.length;
+  } else if (t.kind === "card_ideas") {
+    const s = await supply(env, tz), deck = t.deck && t.deck !== "lowest" ? t.deck : s.slice().sort((a, b) => a.left - b.left)[0].id;
+    const res = await worker.fetch(new Request("https://internal/admin/cards/suggest", { method: "POST", headers: { Authorization: "Bearer " + env.ADMIN_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ deck }) }), env, { waitUntil() {} });
+    const data = await res.json().catch(() => ({}));
+    const left = (s.find((d) => d.id === deck) || {}).left;
+    if (!res.ok || !Array.isArray(data.cards)) rep.summary = "Couldn't draft cards for " + DECK_TITLES[deck] + " this time (" + (data.error || "error") + ").";
+    else { rep.cards = { deck, list: data.cards }; rep.summary = data.cards.length + " new card ideas for " + DECK_TITLES[deck] + (left != null ? ", which has " + left + " fresh days left" : "") + ". Keep the good ones."; rep.lines = data.cards.map((c) => c[0] + ": " + c[1]); }
+  } else if (t.kind === "help_alert") {
+    const since = t.seen || t.created || 0, al = ((await getJson(env, "alerts")) || []).filter((a) => a.at > since);
+    t.seen = Date.now();
+    rep.lines = al.map((a) => localText(a.at, tz) + ": " + (a.to ? a.to + ", " : "a client of ") + a.from + " (" + (DECK_TITLES[a.deck] || a.deck) + " message)");
+    rep.summary = al.length ? al.length + " \u201cneed help\u201d tap" + (al.length === 1 ? "" : "s") + " since the last check. Let the practitioner know so they can follow up." : "No \u201cneed help\u201d taps since the last check.";
+    quiet = !al.length;
+  } else if (t.kind === "practitioner_activity") {
+    const days = t.days || 7, msgs = {}, helps = {};
+    for (let i = 0; i < days; i++) { const u = (await getJson(env, "u:" + new Date(Date.now() - i * 86400000).toISOString().slice(0, 10))) || {};
+      for (const [k, v] of Object.entries(u.byPid || {})) msgs[k] = (msgs[k] || 0) + v; for (const [k, v] of Object.entries(u.helpByPid || {})) helps[k] = (helps[k] || 0) + v; }
+    const list = await env.SENSEE.list({ prefix: "p:" }), rows = [];
+    for (const k of list.keys) { const p = await getJson(env, k.name), id = k.name.slice(2); if (p && p.active) rows.push({ name: p.name + (p.clinic ? " (" + p.clinic + ")" : ""), n: msgs[id] || 0, h: helps[id] || 0 }); }
+    rows.sort((a, b) => b.n - a.n);
+    const quietOnes = rows.filter((r) => !r.n);
+    rep.period = "last " + days + " day" + (days === 1 ? "" : "s");
+    rep.lines = rows.map((r) => r.name + ": " + r.n + " message" + (r.n === 1 ? "" : "s") + (r.h ? ", " + r.h + " need-help tap" + (r.h === 1 ? "" : "s") : ""));
+    rep.summary = !rows.length ? "No active practitioners yet." : rows.length - quietOnes.length + " of " + rows.length + " practitioners sent messages in the " + rep.period + "." + (quietOnes.length ? " Quiet: " + quietOnes.map((r) => r.name).join(", ") + "." : "");
+  } else {
     const r = await usageTotals(env, t.days || 1);
     rep.period = r.from === r.to ? r.from : r.from + " to " + r.to;
     rep.lines = usageLines(r);
@@ -598,6 +645,8 @@ async function runTask(env, t, tz) {
       } catch (e) { console.error("report summary failed:", e && e.message); }
     }
   }
+  if (quiet && !manual) return null;
+  if (t.email) rep.emailed = await emailReport(env, rep);
   const list = (await getJson(env, "reports")) || [];
   list.unshift(rep);
   await env.SENSEE.put("reports", JSON.stringify(list.slice(0, 50)), { expirationTtl: 90 * 86400 });
@@ -629,7 +678,9 @@ function looseJson(raw) {
 // Backup reader for plain requests: "usage report every morning at 8", "weekly summary Mondays 9am", "remind me tomorrow at 4pm to approve cards".
 function ruleTask(text, tz) {
   const s = " " + String(text).toLowerCase().replace(/\s+/g, " ") + " ";
-  const kind = /\bremind/.test(s) ? "reminder" : /(report|summar|usage|stats|statistic|numbers|digest|activity|how many)/.test(s) ? "usage_report" : null;
+  const kind = /\bremind/.test(s) ? "reminder" : /(need.?help|help tap|help alert|alert)/.test(s) ? "help_alert" : /(supply|running low|running out|stock|repeat)/.test(s) ? "supply_check"
+    : /(card idea|new card|suggest|draft|write .*cards?|ideas)/.test(s) ? "card_ideas" : /(practitioner|who sent|inactive|quiet)/.test(s) ? "practitioner_activity"
+    : /(report|summar|usage|stats|statistic|numbers|digest|activity|how many)/.test(s) ? "usage_report" : null;
   if (!kind) return null;
   const t = { kind };
   let tm = /\bat (\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\.|p\.m\.)?\b/.exec(s) || /\b(\d{1,2})(?::(\d{2}))? ?(am|pm|a\.m\.|p\.m\.)\b/.exec(s) || /\b(\d{1,2}):(\d{2})\b/.exec(s);
@@ -637,7 +688,9 @@ function ruleTask(text, tz) {
   else t.time = /noon|midday/.test(s) ? "12:00" : /evening/.test(s) ? "18:00" : /night/.test(s) ? "20:00" : /afternoon/.test(s) ? "14:00" : "08:00";
   const wd = WEEKDAYS.findIndex((d) => new RegExp("\\b" + d + "s?\\b").test(s));
   const p = tzParts(Date.now(), tz), ymd = (k) => { const d = new Date(Date.UTC(p.y, p.m - 1, p.d + k)); return d.toISOString().slice(0, 10); };
-  if (/every day|daily|each day|every (morning|evening|night|afternoon)|each (morning|evening)/.test(s)) t.freq = "daily";
+  const dk = USAGE_DECKS.find((d) => new RegExp("\\b" + d + "\\b").test(s)); if (kind === "card_ideas") t.deck = dk || "lowest";
+  if (/hourly|every hour|each hour/.test(s)) t.freq = "hourly";
+  else if (/every day|daily|each day|every (morning|evening|night|afternoon)|each (morning|evening)/.test(s)) t.freq = "daily";
   else if (/weekly|every week|each week/.test(s) || (wd >= 0 && /(every|each) /.test(s)) || (wd >= 0 && new RegExp(WEEKDAYS[wd] + "s\\b").test(s))) { t.freq = "weekly"; t.weekday = wd >= 0 ? wd : 1; }
   else if (/\btomorrow\b/.test(s)) { t.freq = "once"; t.date = ymd(1); }
   else if (/\b(today|tonight)\b/.test(s)) { t.freq = "once"; t.date = ymd(0); }
@@ -646,10 +699,13 @@ function ruleTask(text, tz) {
     else { t.freq = "once"; let k = (wd - p.wd + 7) % 7; if (k === 0) k = 7; t.date = ymd(k); }
   } else t.freq = kind === "reminder" ? "once" : "daily";
   if (t.freq === "once" && !t.date) t.date = ymd(0);
-  if (kind === "usage_report") {
+  if (kind === "usage_report" || kind === "practitioner_activity") {
     const d = /(\d{1,2}) ?days?\b/.exec(s);
     t.days = d ? +d[1] : /month/.test(s) ? 30 : t.freq === "weekly" || /week/.test(s) ? 7 : 1;
-    t.title = (t.freq === "weekly" ? "Weekly" : t.freq === "daily" ? "Daily" : "One-time") + " usage report";
+    if (kind === "practitioner_activity" && !d && !/month/.test(s)) t.days = 7;
+    t.title = kind === "practitioner_activity" ? "Practitioner activity" : (t.freq === "weekly" ? "Weekly" : t.freq === "daily" ? "Daily" : "One-time") + " usage report";
+  } else if (kind !== "reminder") {
+    t.title = KIND_NAMES[kind] + (t.deck && t.deck !== "lowest" ? ": " + DECK_TITLES[t.deck] : "");
   } else {
     const tx = String(text).replace(/\s+/g, " "), n = /remind(?: me)?\b.*?\bto (.+)/i.exec(tx) || /remind(?: me)? (.+)/i.exec(tx);
     let note = (n ? n[1] : String(text)).replace(/\b(every|each|on|at|this|next|tomorrow|today|tonight)\b[^,.]*?(\d{1,2}(:\d{2})? ?(am|pm|a\.m\.|p\.m\.)?|day|week|morning|evening|night|afternoon|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/gi, "").replace(/\s+/g, " ").replace(/^[\s,.-]+|[\s,.-]+$/g, "");
@@ -657,4 +713,31 @@ function ruleTask(text, tz) {
     t.title = ("Reminder: " + t.note).slice(0, 50);
   }
   return t;
+}
+
+// ---------------------------------------------------------------- card supply, the same rule as cards.js (SENSEE_DAILY.daysLeft)
+// Built-in plain cards per deck in cards.js. Update these numbers if cards are added to or removed from cards.js.
+const BASE_CARDS = { mind: 37, movement: 27, calm: 16, nourish: 28, sleep: 30, connect: 42 };
+const FEED_EPOCH = Math.floor(Date.UTC(2026, 10, 23) / 864e5);   // first day of the daily feed, as in cards.js
+const SUPPLY_WARN = 14;
+async function supply(env, tz) {
+  const pool = (await getJson(env, "cards")) || {}, p = tzParts(Date.now(), tz), day = Math.floor(Date.UTC(p.y, p.m - 1, p.d) / 864e5);
+  return USAGE_DECKS.map((id) => {
+    const extras = (pool[id] || []).filter((c) => Array.isArray(c) && !(c[2] && typeof c[2] === "object")).length;
+    return { id, name: DECK_TITLES[id], left: Math.max(0, (BASE_CARDS[id] || 0) + extras - 1 - (day - FEED_EPOCH)) };
+  });
+}
+// ---------------------------------------------------------------- email (optional): needs a send_email binding named MAIL and a MAIL_FROM variable
+async function emailReport(env, rep) {
+  if (!env.MAIL || !env.MAIL_FROM) return false;
+  try {
+    const to = env.MAIL_TO || "sensitlabs@gmail.com", from = env.MAIL_FROM, domain = from.split("@")[1] || "sensee.ca";
+    const b64 = (s) => { const b = new TextEncoder().encode(s); let bin = ""; for (const x of b) bin += String.fromCharCode(x); return btoa(bin); };
+    const body = [rep.summary, "", ...rep.lines, "", "Sent " + rep.when + " by your Sensee task “" + rep.title + "”. Manage tasks on the Sensee admin page."].join("\r\n");
+    const raw = ["From: Sensee <" + from + ">", "To: " + to, "Subject: =?UTF-8?B?" + b64("Sensee: " + rep.title) + "?=", "Date: " + new Date().toUTCString(),
+      "Message-ID: <" + rep.id + "." + Date.now() + "@" + domain + ">", "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "",
+      b64(body).replace(/.{76}/g, "$&\r\n")].join("\r\n");
+    await env.MAIL.send(new EmailMessage(from, to, raw));
+    return true;
+  } catch (e) { console.error("email failed:", e && e.message); return false; }
 }
