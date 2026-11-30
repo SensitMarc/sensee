@@ -8,7 +8,6 @@ import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (sen
 //   POST   /m/:id/react         { r: "helpful"|"tried"|"help" } -> { ok, react }
 //   GET    /cards               -> approved extra cards, per deck (cached 5 min)
 //   POST   /u                   { e: "visit" } or { e: "done", deck } -> 204   (anonymous usage counts, no identifiers)
-//   GET    /stats?days=7        -> [{ day, visits, done: {deck: n}, messages, reactions: {...}, drafts, ... }]   (daily totals only, UTC days)
 //
 // Practitioner (token = access code "pid.secret")
 //   POST   /messages            { text, to?, deck } -> { id, expires }   (50/day, text max 400 chars, kept 1 day)
@@ -17,6 +16,8 @@ import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (sen
 //   POST   /draft               { note, to? } -> { drafts: [3 strings], left }   (20/day, needs the Workers AI binding "AI")
 //
 // Admin (token = ADMIN_TOKEN)
+//   GET    /stats?days=7        -> [{ day, visits, done: {deck: n}, messages, reactions: {...}, drafts, ... }]   (daily totals only, UTC days)
+//   Wrong tokens: 10 failures per IP per hour, then 429 too_many_attempts until the hour ends.
 //   GET    /admin/practitioners
 //   POST   /admin/practitioners          { name, clinic? } -> { pid, code }   (code shown once)
 //   POST   /admin/practitioners/:pid     { active?: true|false, clinic?: string }
@@ -36,8 +37,9 @@ import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (sen
 //   (the admin token cannot send messages: POST /messages returns 403 practitioner_required)
 //
 // Errors: 400 invalid_card | bad_reaction, 401 unauthorized, 403 forbidden | practitioner_required, 404 not_found,
-//         409 duplicate | deck_full, 429 daily_limit, 502 ai_failed, 503 ai_unavailable
+//         409 duplicate | deck_full, 429 daily_limit | too_many_attempts, 502 ai_failed, 503 ai_unavailable
 
+const MAX_FAILS = 10;   // wrong tokens allowed per IP per hour
 const ORIGINS = ["https://sensee.ca", "https://www.sensee.ca"];
 const TTL_SECONDS = 60 * 60 * 24;           // messages expire after 1 day
 const DAILY_LIMIT = 50;                      // messages per practitioner per day
@@ -111,14 +113,22 @@ const worker = {
       "Vary": "Origin",
     };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    const out = (data, status = 200, extra = {}) =>
-      new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors, ...extra } });
+    const bearer = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const failKey = "fail:" + (request.headers.get("CF-Connecting-IP") || "?") + ":" + new Date().toISOString().slice(0, 13);
+    const out = (data, status = 200, extra = {}) => {
+      // a wrong token counts against the caller's address (see MAX_FAILS)
+      if (status === 401 && bearer) {
+        const p = (async () => { const n = parseInt((await env.SENSEE.get(failKey)) || "0", 10) || 0; await env.SENSEE.put(failKey, String(n + 1), { expirationTtl: 3600 }); })().catch(() => {});
+        if (ctx && ctx.waitUntil) ctx.waitUntil(p);
+      }
+      return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors, ...extra } });
+    };
 
     const track = (f) => { const p = bump(env, f); if (ctx && ctx.waitUntil) ctx.waitUntil(p); return p; };
     try {
       const url = new URL(request.url);
       const parts = url.pathname.split("/").filter(Boolean);
-      const bearer = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      if (bearer && (parseInt((await env.SENSEE.get(failKey)) || "0", 10) || 0) >= MAX_FAILS) return out({ error: "too_many_attempts" }, 429);
 
       // ---- public: read one message
       if (request.method === "GET" && parts[0] === "m" && parts[1]) {
@@ -143,8 +153,9 @@ const worker = {
         return new Response(null, { status: 204, headers: cors });
       }
 
-      // ---- public: daily totals for the usage report (counts only)
+      // ---- admin: daily totals (counts only)
       if (request.method === "GET" && parts[0] === "stats" && !parts[1]) {
+        if (!(await isAdmin(bearer, env))) return out({ error: "unauthorized" }, 401);
         const n = Math.min(31, Math.max(1, parseInt(url.searchParams.get("days") || "7", 10) || 7));
         const days = [];
         for (let i = 0; i < n; i++) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); days.push({ day: d, ...((await getJson(env, "u:" + d)) || {}) }); }
