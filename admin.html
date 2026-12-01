@@ -56,6 +56,21 @@
     <p id="msg" aria-live="polite"></p>
   </section>
   <section>
+    <h2>Ask your data</h2>
+    <p class="hint">Ask a question about how the app is being used. The small model answers only from your last 14 days of anonymous counts, and you can open the numbers it used to check it.</p>
+    <div class="chips" id="aIdeas">
+      <button type="button" class="ghost">Which deck is used least?</button>
+      <button type="button" class="ghost">How did this week compare with last week?</button>
+      <button type="button" class="ghost">Are clients reacting well to messages?</button>
+      <button type="button" class="ghost">Which practitioners are quiet?</button>
+      <button type="button" class="ghost">Which deck needs new cards soon?</button>
+    </div>
+    <textarea id="aQ" rows="2" maxlength="300" placeholder="What would you like to know?"></textarea>
+    <div class="row"><button id="aGo" type="button">Ask</button></div>
+    <p id="aMsg" class="hint" aria-live="polite"></p>
+    <div id="aOut" hidden><p id="aText" style="white-space:pre-wrap;margin:0 0 8px"></p><details><summary>Numbers it used</summary><div class="lines" id="aData" style="white-space:pre-wrap"></div></details></div>
+  </section>
+  <section>
     <h2>Tasks</h2>
     <p class="hint">Ask in plain words. The small model turns your request into a task, and nothing is scheduled until you tap Save. It can do usage reports, reminders, card supply checks, card ideas, need-help alerts and practitioner activity. Times are in <span id="tz">Halifax</span> time.</p>
     <div class="chips" id="tIdeas">
@@ -191,6 +206,20 @@ function showDraft(t) {
 }
 $("tpFreq").addEventListener("change", syncPrev);
 $("tIdeas").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { $("tReq").value = b.textContent; $("tReq").focus(); } });
+$("aIdeas").addEventListener("click", e => { if (e.target.tagName === "BUTTON") { $("aQ").value = e.target.textContent; $("aQ").focus(); } });
+$("aGo").addEventListener("click", async () => {
+  const q = $("aQ").value.trim(); $("aOut").hidden = true;
+  if (q.length < 4) { $("aMsg").textContent = "Type a question first."; return; }
+  $("aGo").disabled = true; $("aMsg").textContent = "Looking at your numbers\u2026";
+  try {
+    const r = await call("POST", "/admin/ask", { question: q });
+    $("aText").textContent = r.answer; $("aData").textContent = (r.data || []).join("\n"); $("aOut").hidden = false;
+    $("aMsg").textContent = r.left + " question" + (r.left === 1 ? "" : "s") + " left today.";
+  } catch (e) {
+    $("aMsg").textContent = e.code === "daily_limit" ? "That's the limit of 30 questions for today." : e.code === "ai_unavailable" ? "The AI binding isn't set up on the Worker." : e.code === "ai_failed" ? "The model didn\u2019t answer. Try again or reword." : e.message;
+  }
+  $("aGo").disabled = false;
+});
 $("tAsk").addEventListener("click", async () => {
   const text = $("tReq").value.trim(); if (!text) { tMsg(ERR.text_required); return; }
   $("tAsk").disabled = true; tMsg("Reading your request\u2026"); $("tPrev").hidden = true;

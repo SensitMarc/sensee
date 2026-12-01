@@ -16,6 +16,7 @@ import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (sen
 //   POST   /draft               { note, to? } -> { drafts: [3 strings], left }   (20/day, needs the Workers AI binding "AI")
 //
 // Admin (token = ADMIN_TOKEN)
+//   POST   /admin/ask           { question } -> { answer, data: [facts used], left }   (30/day, answers only from the app's counts)
 //   GET    /stats?days=7        -> [{ day, visits, done: {deck: n}, messages, reactions: {...}, drafts, ... }]   (daily totals only, UTC days)
 //   Wrong tokens: 10 failures per IP per hour, then 429 too_many_attempts until the hour ends.
 //   GET    /admin/practitioners
@@ -320,6 +321,21 @@ const worker = {
             return out(pool);
           }
           return out({ error: "not_found" }, 404);
+        }
+        if (parts[1] === "ask" && request.method === "POST" && !parts[2]) {
+          if (!env.AI) return out({ error: "ai_unavailable" }, 503);
+          const body = await readJson(request), q = clean(body.question, 300);
+          if (q.length < 4) return out({ error: "text_required" }, 400);
+          const key = "ai:ask:" + today(), used = parseInt((await env.SENSEE.get(key)) || "0", 10);
+          if (used >= ASK_DAILY_LIMIT) return out({ error: "daily_limit" }, 429);
+          await env.SENSEE.put(key, String(used + 1), { expirationTtl: 172800 });
+          const { lines } = await askData(env, env.TASK_TZ || TASK_TZ);
+          let answer = "";
+          try {
+            answer = (await aiText(env, ASK_SYSTEM, "DATA\n" + lines.join("\n") + "\n\nQUESTION\n" + q, 300, 0.2)).trim();
+          } catch (e) { console.error("ask model error:", e && e.message); return out({ error: "ai_failed" }, 502); }
+          if (!answer) return out({ error: "ai_failed" }, 502);
+          return out({ answer, data: lines, left: ASK_DAILY_LIMIT - used - 1 });
         }
         if (parts[1] === "tasks") {
           const tz = env.TASK_TZ || TASK_TZ;
@@ -737,6 +753,35 @@ async function supply(env, tz) {
     const extras = (pool[id] || []).filter((c) => Array.isArray(c) && !(c[2] && typeof c[2] === "object")).length;
     return { id, name: DECK_TITLES[id], left: Math.max(0, (BASE_CARDS[id] || 0) + extras - 1 - (day - FEED_EPOCH)) };
   });
+}
+// ---------------------------------------------------------------- ask your data: a compact fact sheet the small model answers from
+const ASK_DAILY_LIMIT = 30;
+const ASK_SYSTEM = [
+  "You answer questions from the owner of a wellness app called Sensee. You are given DATA (counts from the app) and a QUESTION.",
+  "Use only the DATA. Quote the real numbers. If the DATA does not cover the question, say so in one sentence and name what is missing.",
+  "Do not invent numbers, causes or user details. If you suggest why something might be happening, say it is a guess.",
+  "Keep it to 2 to 4 short sentences in plain, friendly language. No headings, no lists, no emojis.",
+].join(" ");
+async function askData(env, tz) {
+  const lines = [], days = 14;
+  const rows = [];
+  for (let i = 1; i <= days; i++) { const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10); rows.push({ day: d, ...((await getJson(env, "u:" + d)) || {}) }); }
+  lines.push("Days are UTC, newest first. Counts are anonymous.");
+  for (const u of rows) {
+    const r = u.reactions || {}, dn = Object.entries(u.done || {}).map(([k, v]) => (DECK_TITLES[k] || k) + " " + v).join(", ");
+    lines.push(u.day + ": visits " + (u.visits || 0) + "; cards done " + (dn || "none") + "; messages " + (u.messages || 0) + "; reactions helpful " + (r.helpful || 0) + ", tried " + (r.tried || 0) + ", need help " + (r.help || 0) + "; AI drafts " + (u.drafts || 0));
+  }
+  const w1 = await usageTotals(env, 7), w2 = await usageTotals(env, 14);
+  lines.push("Last 7 days: " + usageLines(w1).join(" | "));
+  lines.push("Last 14 days: " + usageLines(w2).join(" | "));
+  try { lines.push("Fresh daily cards left per deck: " + (await supply(env, tz)).map((x) => x.name + " " + x.left).join(", ")); } catch (e) {}
+  try {
+    const msgs = {}, list = await env.SENSEE.list({ prefix: "p:" }), act = [];
+    for (const u of rows) for (const [k, v] of Object.entries(u.byPid || {})) msgs[k] = (msgs[k] || 0) + v;
+    for (const k of list.keys) { const pr = await getJson(env, k.name); if (pr && pr.active) act.push(pr.name + " " + (msgs[k.name.slice(2)] || 0)); }
+    lines.push("Practitioner messages in the last 14 days: " + (act.join(", ") || "no active practitioners"));
+  } catch (e) {}
+  return { lines };
 }
 // ---------------------------------------------------------------- email (optional): needs a send_email binding named MAIL and a MAIL_FROM variable
 async function emailReport(env, rep) {
