@@ -178,18 +178,31 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .foot a { color: var(--ink); }
 .breathbtn { display: none; }
 .breathbtn.show { display: inline-flex; }
-.bpanel { margin: 14px 0 4px; padding: 18px 16px 16px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); text-align: center; }
-.bpanel[hidden] { display: none; }
-.borb-wrap { width: 230px; height: 230px; margin: 0 auto; display: grid; place-items: center; }
-.borb { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--on-accent); font: 800 1.05rem var(--display); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 55%, #fff), var(--accent)); box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 34px color-mix(in srgb, var(--accent) 8%, transparent); transition: transform 4s ease-in-out; }
-.borb small { font: 700 1.5rem var(--display); font-variant-numeric: tabular-nums; line-height: 1; }
-.bpats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 12px; }
-.bpats button { font: 700 .95rem var(--display); color: var(--ink); background: transparent; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
-.bpats button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.bpats button:disabled { opacity: .5; cursor: default; }
-.bgo { display: flex; gap: 10px; justify-content: center; }
-.bgo .btn { flex: 0 1 200px; }
-.bnote { margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
+.breathhome { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; font: 800 1.1rem var(--display); color: var(--on-accent); background: var(--accent); border: 0; border-radius: 18px; padding: 14px 18px; min-height: 52px; cursor: pointer; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+.breathhome svg { width: 22px; height: 22px; flex: none; }
+.breathhome small { font: 600 .85rem var(--body); opacity: .85; }
+.bov { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; align-items: center; padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); }
+.bov[hidden] { display: none; }
+.bov .btop { width: 100%; max-width: 460px; display: flex; align-items: center; justify-content: space-between; }
+.bov h2 { margin: 0; font: 800 1.5rem var(--display); }
+.bx { font: 700 1rem var(--display); color: var(--ink); background: var(--surface); border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
+.bbody { width: 100%; max-width: 460px; margin: auto 0; text-align: center; }
+.borb-wrap { width: min(300px, 80vw); height: min(300px, 80vw); margin: 8px auto; display: grid; place-items: center; }
+.borb { width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--on-accent); font: 800 1.1rem var(--display); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 55%, #fff), var(--accent)); box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 36px color-mix(in srgb, var(--accent) 8%, transparent); transition: transform 4s ease-in-out; }
+.borb small { font: 700 1.6rem var(--display); font-variant-numeric: tabular-nums; line-height: 1; }
+.bleft { min-height: 1.5em; margin: 0 0 6px; font: 700 1.05rem var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.brow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+.brow .lbl { width: 100%; font: 700 .85rem var(--body); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.brow button { font: 700 .95rem var(--display); color: var(--ink); background: transparent; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 44px; cursor: pointer; }
+.brow button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.brow button:disabled { opacity: .5; cursor: default; }
+.bgo { display: flex; justify-content: center; margin: 14px 0 6px; }
+.bgo .btn { flex: 0 1 260px; }
+.bvib { display: inline-flex; align-items: center; gap: 8px; font: 600 .95rem var(--body); color: var(--muted); margin: 6px 0; cursor: pointer; }
+.bvib input { width: 20px; height: 20px; accent-color: var(--accent); }
+.bweek { margin: 10px 0 0; font: 700 1rem var(--display); color: var(--ink); }
+.bnote { margin: 6px 0 0; font-size: .88rem; color: var(--muted); }
+body.bopen { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .borb { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .card.deal { animation: none; } body, .deck, .chip, .btn, .bar i, .mark { transition: none; } }
 @media (max-width: 380px) { .deck { font-size: .92rem; padding: 10px 4px; } }
@@ -205,6 +218,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
   <div class="banner" id="banner" hidden><b id="bannerTitle"></b><p id="bannerText"></p><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">&#x1F44D; Helpful</button><button type="button" data-r="tried" id="rxTried">&#x2705; Tried it</button><button type="button" data-r="help" id="rxHelp">&#x1F64B; Need a hand</button><small id="reactMsg" role="status"></small></div></div>
 
+  <button type="button" class="breathhome" id="breathHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" opacity=".55"/><circle cx="12" cy="12" r="10.8" opacity=".3"/></svg><span id="breathHomeT">Breathe</span> <small id="breathHomeS">1 to 5 minutes, anywhere</small></button>
   <p class="decklabel" id="deckLabel">One small thing a day in each category. Pick one to try.</p>
   <div class="decks" role="group" aria-labelledby="deckLabel" id="decks"></div>
   <p class="blurb" id="blurb"></p>
@@ -236,13 +250,6 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     <button class="btn" id="done" aria-pressed="false">Mark as done</button>
     <button class="btn ghost" id="copy">Copy to send</button>
   </div>
-  <section class="bpanel" id="bpanel" aria-label="Breathe with me" hidden>
-    <div class="borb-wrap"><div class="borb" id="borb" aria-hidden="true"><span id="bphase">Ready</span><small id="bcount"></small></div></div>
-    <p class="sr" id="bstatus" role="status" aria-live="polite" style="position:absolute;left:-9999px">&nbsp;</p>
-    <div class="bpats" id="bpats" role="group" aria-label="Pattern"></div>
-    <div class="bgo"><button type="button" class="btn" id="bgo">Start</button><button type="button" class="btn ghost" id="bclose">Close</button></div>
-    <p class="bnote" id="bnote">Gentle breathing. Stop any time. If you feel dizzy, breathe normally.</p>
-  </section>
   <p class="status" id="msg" aria-live="polite"></p>
   <p class="tally" id="tally"></p>
   <button type="button" class="linkbtn" id="progToggle" aria-expanded="false" aria-controls="progress">Your progress</button>
@@ -268,6 +275,20 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   <p class="note" id="note" hidden></p>
   <footer class="foot"><a href="share.html" id="fPrac">For practitioners</a> <span aria-hidden="true">·</span> <a href="mailto:hello@sensee.ca" id="fFeed">Send feedback</a></footer>
 </main>
+<div class="bov" id="bov" role="dialog" aria-modal="true" aria-labelledby="btitle" hidden>
+  <div class="btop"><h2 id="btitle">Breathe</h2><button type="button" class="bx" id="bclose">Close</button></div>
+  <div class="bbody">
+    <div class="borb-wrap"><div class="borb" id="borb" aria-hidden="true"><span id="bphase">Ready</span><small id="bcount"></small></div></div>
+    <p class="bleft" id="bleft" aria-hidden="true"></p>
+    <p style="position:absolute;left:-9999px" id="bstatus" role="status" aria-live="polite"></p>
+    <div class="brow" id="bpats" role="group" aria-labelledby="bpl"><span class="lbl" id="bpl">Pattern</span></div>
+    <div class="brow" id="bdurs" role="group" aria-labelledby="bdl"><span class="lbl" id="bdl">Length</span></div>
+    <label class="bvib" id="bvibL" hidden><input type="checkbox" id="bvib"> <span id="bvibT">Soft vibration at the end</span></label>
+    <div class="bgo"><button type="button" class="btn" id="bgo">Start</button></div>
+    <p class="bweek" id="bweek"></p>
+    <p class="bnote" id="bnote">Gentle breathing. Stop any time. If you feel dizzy, breathe normally.</p>
+  </div>
+</div>
 <script src="api-config.js"></script>
 <script src="cards.js"></script>
 <script src="cards.fr.js"></script>
@@ -308,7 +329,7 @@ const FR = {
   "This message link needs the Sensee message service, which isn't switched on yet.": "Ce lien de message nécessite le service de messages Sensee, qui n'est pas encore activé.",
   "This message has expired or was removed.": "Ce message a expiré ou a été retiré.",
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
-  "Breathe with me": "Respirez avec moi", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
+  "Breathe with me": "Respirez avec moi", "Breathe": "Respirer", "1 to 5 minutes, anywhere": "1 à 5 minutes, partout", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
   "You will need:": "Il vous faut :", "Steps:": "Étapes :"
 };
@@ -399,63 +420,91 @@ function readMsg(q) {
 function localDay(n) { n = n || new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); }
 function today() { return localDay(); }
 
-/* Breathe with me: a guided breathing orb that grows on the inhale and settles on the exhale. */
+/* Breathe: a guided breathing orb, always one tap away. The orb grows on the inhale and settles on the exhale.
+   Opens from the home button, from Calm cards, or from a link ending in ?breathe. Minutes are kept on this device only. */
 const BPATS = [
-  { id: "calm", n: "Calm 5-5", p: [["Inhale", 5, 1], ["Exhale", 5, 0]] },
-  { id: "box", n: "Box 4-4-4-4", p: [["Inhale", 4, 1], ["Hold", 4, 1], ["Exhale", 4, 0], ["Hold", 4, 0]] },
-  { id: "478", n: "4-7-8", p: [["Inhale", 4, 1], ["Hold", 7, 1], ["Exhale", 8, 0]] }
+  { id: "calm", p: [["Inhale", 5, 1], ["Exhale", 5, 0]] },
+  { id: "long", p: [["Inhale", 4, 1], ["Exhale", 6, 0]] },
+  { id: "box", p: [["Inhale", 4, 1], ["Hold", 4, 1], ["Exhale", 4, 0], ["Hold", 4, 0]] },
+  { id: "478", p: [["Inhale", 4, 1], ["Hold", 7, 1], ["Exhale", 8, 0]] }
 ];
-let bPat = "calm", bRun = false, bTimer = null, bCd = null, bStep = 0, bStartAt = 0;
-try { const v = localStorage.getItem("sgt-bpat"); if (BPATS.some(x => x.id === v)) bPat = v; } catch (e) {}
+const BDURS = [1, 2, 5];
+let bPat = "calm", bDur = 2, bRun = false, bTimer = null, bCd = null, bStep = 0, bStartAt = 0, bLastFocus = null;
+try { const v = localStorage.getItem("sgt-bpat"); if (BPATS.some(x => x.id === v)) bPat = v; const d = +localStorage.getItem("sgt-bdur"); if (BDURS.indexOf(d) >= 0) bDur = d; } catch (e) {}
 const bReduce = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-function bPatLabel(x) { return x.id === "calm" ? t("Calm") + " 5-5" : x.id === "box" ? t("Box") + " 4-4-4-4" : "4-7-8"; }
-function bDrawPats() {
-  const box = $("bpats"); box.textContent = "";
-  BPATS.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = bPatLabel(x); b.setAttribute("aria-pressed", String(x.id === bPat)); b.disabled = bRun;
-    b.addEventListener("click", () => { bPat = x.id; try { localStorage.setItem("sgt-bpat", bPat); } catch (e) {} bDrawPats(); }); box.appendChild(b); });
+const bPatLabel = x => x.id === "calm" ? t("Calm") + " 5-5" : x.id === "long" ? t("Long exhale") + " 4-6" : x.id === "box" ? t("Box") + " 4-4-4-4" : "4-7-8";
+function bLoadLog() { try { const o = JSON.parse(localStorage.getItem("sgt-breath") || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function bAddLog(secs) {
+  const o = bLoadLog(), k = localDay(); o[k] = Math.round((o[k] || 0) + secs);
+  const keep = {}; Object.keys(o).sort().slice(-14).forEach(d => { keep[d] = o[d]; });
+  try { localStorage.setItem("sgt-breath", JSON.stringify(keep)); } catch (e) {}
+}
+function bWeekMin() {
+  const o = bLoadLog(); let sum = 0;
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); sum += o[k] || 0; }
+  return Math.round(sum / 60);
+}
+function bPills(box, items, cur, onPick) {
+  box.querySelectorAll("button").forEach(b => b.remove());
+  items.forEach(it => { const b = document.createElement("button"); b.type = "button"; b.textContent = it.label; b.setAttribute("aria-pressed", String(it.id === cur)); b.disabled = bRun; b.addEventListener("click", () => onPick(it.id)); box.appendChild(b); });
 }
 function bText() {
-  $("bgo").textContent = t(bRun ? "Stop" : "Start"); $("bclose").textContent = t("Close"); $("bnote").textContent = t("Gentle breathing. Stop any time. If you feel dizzy, breathe normally.");
-  $("bpanel").setAttribute("aria-label", t("Breathe with me")); $("breathOpen").textContent = t("Breathe with me");
+  $("btitle").textContent = t("Breathe"); $("bclose").textContent = t("Close"); $("bgo").textContent = t(bRun ? "Stop" : "Start");
+  $("bnote").textContent = t("Gentle breathing. Stop any time. If you feel dizzy, breathe normally.");
+  $("bpl").textContent = t("Pattern"); $("bdl").textContent = t("Length"); $("bvibT").textContent = t("Soft vibration at the end");
   if (!bRun) $("bphase").textContent = t("Ready");
-  bDrawPats();
+  const w = bWeekMin(); $("bweek").textContent = w > 0 ? t("This week") + ": " + w + " min" : "";
+  $("breathHomeT").textContent = t("Breathe"); $("breathHomeS").textContent = t("1 to 5 minutes, anywhere"); $("breathOpen").textContent = t("Breathe with me");
+  bPills($("bpats"), BPATS.map(x => ({ id: x.id, label: bPatLabel(x) })), bPat, id => { bPat = id; try { localStorage.setItem("sgt-bpat", id); } catch (e) {} bText(); });
+  bPills($("bdurs"), BDURS.map(m => ({ id: m, label: m + " min" })), bDur, id => { bDur = id; try { localStorage.setItem("sgt-bdur", String(id)); } catch (e) {} bText(); });
 }
+function bFmt(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
+function bTickLeft() { $("bleft").textContent = bRun ? bFmt(bDur * 60 - (Date.now() - bStartAt) / 1000) : ""; }
 function bLoop() {
+  if ((Date.now() - bStartAt) / 1000 >= bDur * 60) { bStop(true); return; }
   const pat = BPATS.find(x => x.id === bPat).p, s = pat[bStep % pat.length], o = $("borb");
   o.style.transitionDuration = (s[0] === "Hold" || bReduce() ? 0 : s[1]) + "s";
-  if (s[0] === "Inhale") o.style.transform = bReduce() ? "none" : "scale(1.7)";
+  if (s[0] === "Inhale") o.style.transform = bReduce() ? "none" : "scale(1.8)";
   if (s[0] === "Exhale") o.style.transform = "scale(1)";
   $("bphase").textContent = t(s[0]); $("bstatus").textContent = t(s[0]);
   let n = s[1]; $("bcount").textContent = n;
-  clearInterval(bCd); bCd = setInterval(() => { n--; if (n > 0) $("bcount").textContent = n; }, 1000);
+  clearInterval(bCd); bCd = setInterval(() => { n--; if (n > 0) $("bcount").textContent = n; bTickLeft(); }, 1000);
   bTimer = setTimeout(() => { bStep++; bLoop(); }, s[1] * 1000);
 }
-function bStop(finish) {
+function bStop(completed) {
   if (!bRun) return;
   bRun = false; clearTimeout(bTimer); clearInterval(bCd);
   const secs = (Date.now() - bStartAt) / 1000, o = $("borb");
-  o.style.transitionDuration = bReduce() ? "0s" : "1s"; o.style.transform = "scale(1)"; $("bcount").textContent = "";
+  o.style.transitionDuration = bReduce() ? "0s" : "1.2s"; o.style.transform = "scale(1)"; $("bcount").textContent = ""; $("bleft").textContent = "";
+  if (secs >= 20) { bAddLog(secs); usagePing({ e: "breath" }); }
   bText();
-  if (finish && secs >= TRY_SECONDS && current && TRY_KINDS.indexOf(current[0]) >= 0) {
-    $("cheer").textContent = t("Nicely done. That counts.");
-    const di = dailyIdx(); if (di >= 0 && isTodayCard()) setDone(di, true);
-  }
+  if (completed) { $("bphase").textContent = t("Well done"); $("bstatus").textContent = t("Well done"); if ($("bvib").checked && navigator.vibrate) { try { navigator.vibrate([180, 90, 180]); } catch (e) {} } }
 }
-function bStart() { bRun = true; bStep = 0; bStartAt = Date.now(); bText(); bLoop(); }
-$("bgo").addEventListener("click", () => { if (bRun) bStop(true); else { stopTimer(); bStart(); } });
-$("bclose").addEventListener("click", () => { bStop(true); $("bpanel").hidden = true; $("breathOpen").setAttribute("aria-expanded", "false"); });
-$("breathOpen").addEventListener("click", () => {
-  const open = $("bpanel").hidden; if (!open) { bStop(true); }
-  $("bpanel").hidden = !open; $("breathOpen").setAttribute("aria-expanded", String(open)); if (open) { bText(); $("bpanel").scrollIntoView({ block: "nearest", behavior: bReduce() ? "auto" : "smooth" }); }
+function bBegin() { bRun = true; bStep = 0; bStartAt = Date.now(); bText(); bTickLeft(); bLoop(); }
+function bOpen() {
+  stopTimer(); bLastFocus = document.activeElement;
+  $("bov").hidden = false; document.body.classList.add("bopen");
+  $("bvibL").hidden = !navigator.vibrate; try { $("bvib").checked = localStorage.getItem("sgt-bvib") === "1"; } catch (e) {}
+  bText(); $("bgo").focus();
+}
+function bClose() {
+  bStop(false); $("bov").hidden = true; document.body.classList.remove("bopen");
+  if (bLastFocus && bLastFocus.focus) { try { bLastFocus.focus(); } catch (e) {} }
+}
+$("bgo").addEventListener("click", () => { if (bRun) bStop(false); else bBegin(); });
+$("bvib").addEventListener("change", () => { try { localStorage.setItem("sgt-bvib", $("bvib").checked ? "1" : "0"); } catch (e) {} });
+$("bclose").addEventListener("click", bClose);
+$("breathHome").addEventListener("click", bOpen);
+$("breathOpen").addEventListener("click", bOpen);
+document.addEventListener("keydown", e => {
+  if ($("bov").hidden) return;
+  if (e.key === "Escape") { bClose(); return; }
+  if (e.key === "Tab") { const f = [...$("bov").querySelectorAll("button:not(:disabled),input:not([hidden])")].filter(x => x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) bStop(false); });
-/* The button shows on Calm cards and on any breathing card. */
-function bSync() {
-  const show = !!current && (deckId === "calm" || current[0] === "Breathe");
-  $("breathOpen").classList.toggle("show", show);
-  if (!show) { bStop(false); $("bpanel").hidden = true; $("breathOpen").setAttribute("aria-expanded", "false"); }
-  $("breathOpen").textContent = t("Breathe with me");
-}
+/* The small button on a card shows on Calm cards and on any breathing card. */
+function bSync() { $("breathOpen").classList.toggle("show", !!current && (deckId === "calm" || current[0] === "Breathe")); $("breathOpen").textContent = t("Breathe with me"); }
 
 /* One-minute "Try it now" timer on cards that ask you to do something. */
 let tick = null, left = 0;
@@ -802,6 +851,7 @@ $("lang").addEventListener("click", () => {
   renderSeen(); showTally(); renderProgress();
 });
 applyStatic();
+try { if (new URLSearchParams(location.search).has("breathe")) bOpen(); } catch (e) {}
 syncHist();
 showTally();
 route(true);
