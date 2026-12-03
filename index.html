@@ -227,6 +227,11 @@ body.bopen { overflow: hidden; }
 .gmore { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
 .gmore .btn { flex: 0 1 220px; }
 .gwords[hidden], .gbar[hidden], .gchoices[hidden] { display: none; }
+.sdot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent); }
+.sdot.on { background: var(--accent); }
+.lan { width: 46px; height: 62px; border-radius: 50% 50% 45% 45%; background: radial-gradient(circle at 50% 38%, #ffe9a8, var(--accent)); box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent); transition: opacity .8s, box-shadow .8s; }
+.lan.off { opacity: .16; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .lan { transition: none; } }
 .gameopen { display: none; }
 .gameopen.show { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .borb { transition: none; } }
@@ -378,7 +383,18 @@ const FR = {
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
   "Breathe with me": "Respirez avec moi", "Breathe now": "Respirer maintenant", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
-  "Memory game \u00b7 2 min": "Jeu de m\u00e9moire \u00b7 2 min", "Memory link": "Lien de m\u00e9moire", "Link it, then recall it.": "Reliez-les, puis rappelez-vous.",
+  "Memory game \u00b7 2 min": "Jeu de m\u00e9moire \u00b7 2 min", "Move roulette": "Roulette du mouvement", "Move game \u00b7 2 min": "Jeu de mouvement \u00b7 2 min", "Five senses": "Cinq sens", "Calm game \u00b7 2 min": "Jeu calme \u00b7 2 min",
+  "Rainbow plate": "Assiette arc-en-ciel", "Plate game \u00b7 1 min": "Jeu d'assiette \u00b7 1 min", "Lantern wind-down": "Lanternes du soir", "Wind-down \u00b7 2 min": "Retour au calme \u00b7 2 min", "Kind message": "Message bienveillant", "Kind message \u00b7 1 min": "Message bienveillant \u00b7 1 min",
+  "Three small moves.": "Trois petits mouvements.", "Do each one, then tap Done it. Skip any that do not suit you today.": "Faites-les un \u00e0 un, puis touchez Fait. Passez ceux qui ne vous conviennent pas aujourd'hui.", "Three moves. Your body says thanks.": "Trois mouvements. Votre corps vous remercie.",
+  "Move": "Mouvement", "Done it": "Fait", "Another move": "Un autre mouvement", "Again": "Encore",
+  "Come back to the room, one sense at a time.": "Revenez dans la pi\u00e8ce, un sens \u00e0 la fois.", "Tap each time you notice something. Take your time.": "Touchez chaque fois que vous remarquez quelque chose. Prenez votre temps.", "You are here, in this moment.": "Vous \u00eates ici, dans ce moment.",
+  "Tap each time you notice one.": "Touchez chaque fois que vous en remarquez un.", "I noticed one": "J'en ai remarqu\u00e9 un",
+  "Build a colourful plate.": "Composez une assiette color\u00e9e.", "Pick one food for each colour that you could enjoy today. There are no wrong answers.": "Choisissez un aliment pour chaque couleur que vous pourriez savourer aujourd'hui. Il n'y a pas de mauvaise r\u00e9ponse.",
+  "A colourful plate. Any colour you add counts.": "Une assiette color\u00e9e. Chaque couleur ajout\u00e9e compte.", "Pick a": "Choisissez un aliment", "food you could enjoy today.": "que vous pourriez savourer aujourd'hui.", "Skip this colour": "Passer cette couleur",
+  "Best just before bed. Put the phone down afterwards.": "Id\u00e9al juste avant le coucher. Posez ensuite le t\u00e9l\u00e9phone.", "Dim each lantern, one slow breath at a time.": "Tamisez chaque lanterne, une respiration lente \u00e0 la fois.", "Sleep well.": "Dormez bien.", "Dim a lantern": "Tamiser une lanterne",
+  "One small kindness.": "Une petite gentillesse.", "Choose who it is for and get an idea and a message you can send.": "Choisissez pour qui, puis recevez une id\u00e9e et un message \u00e0 envoyer.", "Who is it for?": "Pour qui?",
+  "Copy message": "Copier le message", "Another idea": "Une autre id\u00e9e", "Copied. Paste it into a message.": "Copi\u00e9. Collez-le dans un message.", "Couldn't copy here. Select the text and copy it by hand.": "Copie impossible ici. S\u00e9lectionnez le texte et copiez-le \u00e0 la main.",
+  "Memory link": "Lien de m\u00e9moire", "Link it, then recall it.": "Reliez-les, puis rappelez-vous.",
   "You will see a few words. Picture them together in one silly scene, then pick them back. No score, just practice.": "Vous verrez quelques mots. Imaginez-les ensemble dans une sc\u00e8ne dr\u00f4le, puis retrouvez-les. Pas de score, juste de la pratique.",
   "Make one silly picture that links them in order.": "Faites une image dr\u00f4le qui les relie dans l'ordre.", "Round": "Manche", "I'm ready": "Je suis pr\u00eat",
   "Which words did you see?": "Quels mots avez-vous vus ?", "Pick": "Choisissez", "Check": "V\u00e9rifier", "Every word.": "Tous les mots.", "of": "sur", "Lovely linking.": "Beau travail de liaison.",
@@ -574,10 +590,11 @@ function gShow(parts) {   // which blocks are visible in this step
 }
 function gRender() {
   gStopTimer(); const more = $("gmore"); more.textContent = ""; $("gcount").textContent = "";
-  $("gtitle").textContent = t("Memory link"); $("gclose").textContent = t("Close"); $("gnote").textContent = t("A gentle practice, not a test. Nothing is saved.");
-  if (gPhase === "intro") {
+  $("gtitle").textContent = t(GAMES[gGame].title); $("gclose").textContent = t("Close"); $("gnote").textContent = t("A gentle practice, not a test. Nothing is saved.");
+  if (gGame !== "mind") { xRender(); }
+  else if (gPhase === "intro") {
     $("gtext").textContent = t("Link it, then recall it."); $("gsub").textContent = t("You will see a few words. Picture them together in one silly scene, then pick them back. No score, just practice.");
-    gShow({}); more.appendChild(gBtn(t("Start"), "btn", () => { gRound = 1; gN = 3; gUsed = []; usagePing({ e: "game" }); gStudy(); }));
+    gShow({}); more.appendChild(gBtn(t("Start"), "btn", () => { gRound = 1; gN = 3; gUsed = []; usagePing({ e: "game", deck: "mind" }); gStudy(); }));
   } else if (gPhase === "study") {
     $("gtext").textContent = t("Make one silly picture that links them in order."); $("gsub").textContent = t("Round") + " " + gRound + " / 3";
     const box = $("gwords"); box.textContent = "";
@@ -611,7 +628,7 @@ function gStudy() {
 }
 function gRecall() { gPhase = "recall"; gRender(); }
 function gResult() { gPhase = "result"; gRender(); }
-function gOpen() { stopTimer(); gLastFocus = document.activeElement; gPhase = "intro"; $("gov").hidden = false; document.body.classList.add("bopen"); gRender(); }
+function gOpen() { gGame = GAMES[deckId] ? deckId : "mind"; stopTimer(); gLastFocus = document.activeElement; gPhase = "intro"; $("gov").hidden = false; document.body.classList.add("bopen"); gRender(); }
 function gClose() { gStopTimer(); $("gov").hidden = true; document.body.classList.remove("bopen"); if (gLastFocus && gLastFocus.focus) { try { gLastFocus.focus(); } catch (e) {} } }
 $("gameOpen").addEventListener("click", gOpen); $("gclose").addEventListener("click", gClose);
 document.addEventListener("keydown", e => {
@@ -620,7 +637,112 @@ document.addEventListener("keydown", e => {
   if (e.key === "Tab") { const f = [...$("gov").querySelectorAll("button:not(:disabled)")].filter(x => x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1];
     if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
 });
-function gSync() { $("gameOpen").classList.toggle("show", !!current && deckId === "mind"); $("gameOpen").textContent = t("Memory game \u00b7 2 min"); if (!(deckId === "mind") && !$("gov").hidden) gClose(); }
+function gSync() { const has = !!current && !!GAMES[deckId]; $("gameOpen").classList.toggle("show", has); if (has) $("gameOpen").textContent = t(GAMES[deckId].label); if (!has && !$("gov").hidden) gClose(); else if (!$("gov").hidden && deckId !== gGame) gClose(); }
+
+/* More small games, one per deck. Same rules as Memory link: short, finite, no scores against you, nothing saved. */
+const GAMES = {
+  mind: { title: "Memory link", label: "Memory game · 2 min" },
+  movement: { title: "Move roulette", label: "Move game · 2 min" },
+  calm: { title: "Five senses", label: "Calm game · 2 min" },
+  nourish: { title: "Rainbow plate", label: "Plate game · 1 min" },
+  sleep: { title: "Lantern wind-down", label: "Wind-down · 2 min" },
+  connect: { title: "Kind message", label: "Kind message · 1 min" }
+};
+const pickL = o => o[LANG === "fr" ? "fr" : "en"];
+const MOVES = [
+  ["Roll your shoulders back slowly, five times.", "Roulez lentement vos épaules vers l'arrière, cinq fois."],
+  ["Stand up and reach toward the ceiling for three breaths.", "Levez-vous et étirez-vous vers le plafond pendant trois respirations."],
+  ["March on the spot for twenty steps.", "Marchez sur place pendant vingt pas."],
+  ["Tilt your head gently to each side and hold for three breaths.", "Inclinez doucement la tête de chaque côté et tenez pendant trois respirations."],
+  ["Circle your wrists ten times each way.", "Faites dix cercles avec vos poignets dans chaque sens."],
+  ["Do five slow squats, heels down.", "Faites cinq squats lents, talons au sol."],
+  ["Stand tall and rise onto your toes ten times.", "Tenez-vous droit et montez sur la pointe des pieds dix fois."],
+  ["Clasp your hands behind you and open your chest for three breaths.", "Joignez les mains derrière vous et ouvrez la poitrine pendant trois respirations."],
+  ["Twist gently to the left, then to the right, three times.", "Tournez doucement à gauche, puis à droite, trois fois."],
+  ["Shake out your hands and arms for ten seconds.", "Secouez vos mains et vos bras pendant dix secondes."],
+  ["Walk to a window and look at the farthest thing you can see.", "Marchez jusqu'à une fenêtre et regardez le point le plus éloigné que vous voyez."],
+  ["Stretch your arms out wide, then give yourself a slow hug.", "Ouvrez grand les bras, puis faites-vous une longue accolade."]
+];
+const SENSES = [
+  [5, ["Notice 5 things you can see.", "Remarquez 5 choses que vous voyez."]],
+  [4, ["Notice 4 things you can hear.", "Remarquez 4 choses que vous entendez."]],
+  [3, ["Notice 3 things you can feel.", "Remarquez 3 choses que vous pouvez toucher."]],
+  [2, ["Notice 2 things you can smell.", "Remarquez 2 choses que vous pouvez sentir."]],
+  [1, ["Notice 1 thing you can taste.", "Remarquez 1 chose que vous pouvez goûter."]]
+];
+const PLATE = [
+  { c: ["red", "rouge"], f: [["tomato", "tomate"], ["strawberries", "fraises"], ["red pepper", "poivron rouge"], ["cherries", "cerises"]] },
+  { c: ["orange", "orange"], f: [["carrot", "carotte"], ["orange", "orange"], ["sweet potato", "patate douce"], ["mango", "mangue"]] },
+  { c: ["yellow", "jaune"], f: [["banana", "banane"], ["corn", "maïs"], ["pineapple", "ananas"], ["yellow pepper", "poivron jaune"]] },
+  { c: ["green", "vert"], f: [["spinach", "épinards"], ["broccoli", "brocoli"], ["peas", "pois"], ["cucumber", "concombre"]] },
+  { c: ["purple or blue", "violet ou bleu"], f: [["blueberries", "bleuets"], ["grapes", "raisins"], ["eggplant", "aubergine"], ["plums", "prunes"]] }
+];
+const LANTERNS = [["Breathe out slowly.", "Expirez lentement."], ["Let your shoulders drop.", "Laissez tomber vos épaules."], ["Unclench your jaw.", "Détendez votre mâchoire."], ["Let your eyes go soft.", "Adoucissez votre regard."], ["Nothing left to do tonight.", "Plus rien à faire ce soir."]];
+const KIND = [
+  { w: ["A friend", "Un ami ou une amie"], i: [
+    [["Ask how their week is really going.", "Demandez comment va vraiment leur semaine."], ["Hi! I was thinking of you. How is your week really going?", "Salut! Je pensais à toi. Comment va vraiment ta semaine?"]],
+    [["Share something that made you smile today.", "Partagez quelque chose qui vous a fait sourire aujourd'hui."], ["Something made me smile today and I thought of you. Hope you're well!", "Quelque chose m'a fait sourire aujourd'hui et j'ai pensé à toi. J'espère que tu vas bien!"]]] },
+  { w: ["Family", "Un proche"], i: [
+    [["Tell them one thing you appreciate about them.", "Dites-leur une chose que vous appréciez chez eux."], ["I wanted to say thank you for always being there. It means a lot.", "Je voulais te dire merci d'être toujours là. Ça compte beaucoup."]],
+    [["Ask about a favourite memory you share.", "Demandez un souvenir préféré que vous partagez."], ["I was remembering when we laughed so hard. What's your favourite memory of us?", "Je repensais à la fois où on a tant ri. Quel est ton souvenir préféré de nous?"]]] },
+  { w: ["A neighbour", "Un voisin ou une voisine"], i: [
+    [["Offer a simple hello and ask how they are.", "Offrez un simple bonjour et demandez comment ils vont."], ["Hi! Just saying hello. I hope you're doing well. Do you need anything?", "Bonjour! Je passais dire bonjour. J'espère que vous allez bien. Avez-vous besoin de quelque chose?"]],
+    [["Share a small kindness, like a tip or a recipe.", "Partagez une petite gentillesse, comme un conseil ou une recette."], ["I thought you might like this. I hope your day is going well!", "J'ai pensé que cela pourrait vous plaire. J'espère que votre journée va bien!"]]] },
+  { w: ["A colleague", "Un collègue ou une collègue"], i: [
+    [["Thank them for something specific this week.", "Remerciez-les pour quelque chose de précis cette semaine."], ["Thanks for your help this week. It made things easier.", "Merci de votre aide cette semaine. Ça a rendu les choses plus faciles."]],
+    [["Invite them for a short walk or a coffee break.", "Invitez-les à une courte marche ou à une pause-café."], ["Want to take a short break together? A coffee or a quick walk?", "Envie de faire une courte pause ensemble? Un café ou une petite marche?"]]] }
+];
+let gGame = "mind", gX = {};
+const gPickRand = (arr, not) => { let k; do { k = Math.floor(Math.random() * arr.length); } while (arr.length > 1 && k === not); return k; };
+function xPlay(game) { gX = { n: 1, m: -1, step: 0, hits: 0, picks: [], who: -1, idea: -1 }; gPhase = "play"; usagePing({ e: "game", deck: game }); gRender(); }
+function xEnd() { gPhase = "end"; gRender(); }
+function xDots(box, total, on, cls) { box.textContent = ""; for (let i = 0; i < total; i++) { const s = document.createElement("span"); s.className = cls + (i < on ? " on" : ""); s.setAttribute("aria-hidden", "true"); box.appendChild(s); } }
+function xRender() {
+  const more = $("gmore"), g = gGame, X = gX, intro = gPhase === "intro", end = gPhase === "end";
+  const done = () => more.appendChild(gBtn(t("Done"), "btn", gClose));
+  const again = () => more.appendChild(gBtn(t("Again"), "btn ghost", () => xPlay(g)));
+  gShow({});
+  if (g === "movement") {
+    $("gnote").textContent = t("Encouragement, not medical advice. Follow your practitioner's plan.");
+    if (intro) { $("gtext").textContent = t("Three small moves."); $("gsub").textContent = t("Do each one, then tap Done it. Skip any that do not suit you today."); more.appendChild(gBtn(t("Start"), "btn", () => xPlay(g))); }
+    else if (end) { $("gtext").textContent = t("Three moves. Your body says thanks."); $("gsub").textContent = ""; done(); again(); }
+    else { if (X.m < 0) X.m = gPickRand(MOVES, -1); $("gtext").textContent = pickL({ en: MOVES[X.m][0], fr: MOVES[X.m][1] }); $("gsub").textContent = t("Move") + " " + X.n + " / 3";
+      more.appendChild(gBtn(t("Done it"), "btn", () => { if (X.n >= 3) xEnd(); else { X.n++; X.m = gPickRand(MOVES, X.m); gRender(); } }));
+      more.appendChild(gBtn(t("Another move"), "btn ghost", () => { X.m = gPickRand(MOVES, X.m); gRender(); })); }
+  } else if (g === "calm") {
+    $("gnote").textContent = t("A gentle practice, not a test. Nothing is saved.");
+    if (intro) { $("gtext").textContent = t("Come back to the room, one sense at a time."); $("gsub").textContent = t("Tap each time you notice something. Take your time."); more.appendChild(gBtn(t("Start"), "btn", () => xPlay(g))); }
+    else if (end) { $("gtext").textContent = t("You are here, in this moment."); $("gsub").textContent = ""; done(); again(); }
+    else { const s = SENSES[X.step]; $("gtext").textContent = pickL({ en: s[1][0], fr: s[1][1] }); $("gsub").textContent = t("Tap each time you notice one.");
+      const box = $("gwords"); gShow({ words: true }); xDots(box, s[0], X.n - 1, "sdot"); $("gcount").textContent = (X.n - 1) + " / " + s[0];
+      more.appendChild(gBtn(t("I noticed one"), "btn", () => { if (X.n >= s[0]) { if (X.step >= SENSES.length - 1) xEnd(); else { X.step++; X.n = 1; gRender(); } } else { X.n++; gRender(); } })); }
+  } else if (g === "nourish") {
+    $("gnote").textContent = t("Ideas, not dietary advice. With a health condition or allergy, follow your practitioner's plan.");
+    if (intro) { $("gtext").textContent = t("Build a colourful plate."); $("gsub").textContent = t("Pick one food for each colour that you could enjoy today. There are no wrong answers."); more.appendChild(gBtn(t("Start"), "btn", () => xPlay(g))); }
+    else if (end) { $("gtext").textContent = t("A colourful plate. Any colour you add counts."); $("gsub").textContent = ""; gShow({ choices: true }); const box = $("gchoices"); box.textContent = "";
+      X.picks.forEach(p => { const b = document.createElement("span"); b.className = "gchip ok"; b.textContent = "✓ " + p; box.appendChild(b); }); done(); again(); }
+    else { const c = PLATE[X.step]; $("gtext").textContent = t("Pick a") + " " + pickL({ en: c.c[0], fr: c.c[1] }) + " " + t("food you could enjoy today."); $("gsub").textContent = (X.step + 1) + " / " + PLATE.length;
+      gShow({ choices: true }); const box = $("gchoices"); box.textContent = "";
+      const next = pick => { if (pick) X.picks.push(pick); if (X.step >= PLATE.length - 1) xEnd(); else { X.step++; gRender(); } };
+      c.f.forEach(f => { const b = document.createElement("button"); b.type = "button"; b.className = "gchip"; const w = pickL({ en: f[0], fr: f[1] }); b.textContent = w; b.addEventListener("click", () => next(w)); box.appendChild(b); });
+      more.appendChild(gBtn(t("Skip this colour"), "btn ghost", () => next(null))); }
+  } else if (g === "sleep") {
+    $("gnote").textContent = t("Best just before bed. Put the phone down afterwards.");
+    if (intro) { $("gtext").textContent = t("Dim each lantern, one slow breath at a time."); $("gsub").textContent = ""; gShow({ words: true }); xDots($("gwords"), 5, 0, "lan on"); more.appendChild(gBtn(t("Start"), "btn", () => xPlay(g))); }
+    else { const box = $("gwords"); gShow({ words: true }); box.textContent = ""; for (let i = 0; i < 5; i++) { const s = document.createElement("span"); s.className = "lan" + (i < X.n - 1 ? " off" : ""); s.setAttribute("aria-hidden", "true"); box.appendChild(s); }
+      if (end) { $("gtext").textContent = t("Sleep well."); $("gsub").textContent = ""; done(); }
+      else { $("gtext").textContent = pickL({ en: LANTERNS[X.n - 1][0], fr: LANTERNS[X.n - 1][1] }); $("gsub").textContent = X.n + " / 5";
+        more.appendChild(gBtn(t("Dim a lantern"), "btn", () => { if (X.n >= 5) { X.n = 6; xEnd(); } else { X.n++; gRender(); } })); } }
+  } else if (g === "connect") {
+    $("gnote").textContent = t("A gentle practice, not a test. Nothing is saved.");
+    if (intro) { $("gtext").textContent = t("One small kindness."); $("gsub").textContent = t("Choose who it is for and get an idea and a message you can send."); more.appendChild(gBtn(t("Start"), "btn", () => xPlay(g))); }
+    else if (X.who < 0) { $("gtext").textContent = t("Who is it for?"); $("gsub").textContent = ""; gShow({ choices: true }); const box = $("gchoices"); box.textContent = "";
+      KIND.forEach((k, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "gchip"; b.textContent = pickL({ en: k.w[0], fr: k.w[1] }); b.addEventListener("click", () => { X.who = i; X.idea = gPickRand(k.i, -1); gRender(); }); box.appendChild(b); }); }
+    else { const it = KIND[X.who].i[X.idea]; $("gtext").textContent = pickL({ en: it[0][0], fr: it[0][1] }); $("gsub").textContent = "“" + pickL({ en: it[1][0], fr: it[1][1] }) + "”";
+      more.appendChild(gBtn(t("Copy message"), "btn", () => { const m = pickL({ en: it[1][0], fr: it[1][1] }); try { navigator.clipboard.writeText(m).then(() => { $("gcount").textContent = t("Copied. Paste it into a message."); }, () => { $("gcount").textContent = t("Couldn't copy here. Select the text and copy it by hand."); }); } catch (e) { $("gcount").textContent = t("Couldn't copy here. Select the text and copy it by hand."); } }));
+      more.appendChild(gBtn(t("Another idea"), "btn ghost", () => { X.idea = gPickRand(KIND[X.who].i, X.idea); gRender(); })); done(); }
+  }
+}
 
 /* One-minute "Try it now" timer on cards that ask you to do something. */
 let tick = null, left = 0;

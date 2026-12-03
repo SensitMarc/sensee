@@ -150,7 +150,7 @@ const worker = {
         const body = await readJson(request);
         if (body.e === "visit") track({ visits: 1 });
         else if (body.e === "breath") track({ breaths: 1 });
-        else if (body.e === "game") track({ games: 1 });
+        else if (body.e === "game") track(USAGE_DECKS.includes(body.deck) ? { games: 1, gameDeck: { [body.deck]: 1 } } : { games: 1 });
         else if (body.e === "done" && USAGE_DECKS.includes(body.deck)) track({ done: { [body.deck]: 1 } });
         else return out({ error: "bad_event" }, 400);
         return new Response(null, { status: 204, headers: cors });
@@ -601,10 +601,11 @@ async function usageTotals(env, days) {
   for (let i = 1; i <= days; i++) cur.push(await read(i));
   for (let i = days + 1; i <= days * 2; i++) prev.push(await read(i));
   const sum = (list) => {
-    const s = { visits: 0, breaths: 0, games: 0, done: 0, byDeck: {}, messages: 0, helpful: 0, tried: 0, help: 0, drafts: 0, suggestions: 0, approved: 0 };
+    const s = { visits: 0, breaths: 0, games: 0, gameDeck: {}, done: 0, byDeck: {}, messages: 0, helpful: 0, tried: 0, help: 0, drafts: 0, suggestions: 0, approved: 0 };
     for (const u of list) {
       for (const k of ["visits", "breaths", "games", "messages", "drafts", "suggestions", "approved"]) s[k] += u[k] || 0;
       for (const [k, v] of Object.entries(u.done || {})) { s.byDeck[k] = (s.byDeck[k] || 0) + v; s.done += v; }
+      for (const [k, v] of Object.entries(u.gameDeck || {})) s.gameDeck[k] = (s.gameDeck[k] || 0) + v;
       const r = u.reactions || {}; s.helpful += r.helpful || 0; s.tried += r.tried || 0; s.help += r.help || 0;
     }
     return s;
@@ -619,7 +620,7 @@ function usageLines(r) {
     "Cards done: " + c.done + " (" + ch(c.done, p.done) + ")" + (c.done ? ". Most: " + decks[0][0] + " " + decks[0][1] + ", least: " + decks[5][0] + " " + decks[5][1] : ""),
     "By deck: " + decks.map((d) => d[0] + " " + d[1]).join(", "),
     "Breathing sessions: " + c.breaths + " (" + ch(c.breaths, p.breaths) + ")",
-    "Memory games started: " + c.games + " (" + ch(c.games, p.games) + ")",
+    "Games started: " + c.games + " (" + ch(c.games, p.games) + ")" + (c.games ? ". By deck: " + USAGE_DECKS.filter((d) => c.gameDeck[d]).map((d) => DECK_TITLES[d] + " " + c.gameDeck[d]).join(", ") : ""),
     "Practitioner messages: " + c.messages + " (" + ch(c.messages, p.messages) + ")",
     "Client reactions: " + c.helpful + " helpful, " + c.tried + " tried it, " + c.help + " need help",
     "AI drafts " + c.drafts + ", card suggestions " + c.suggestions + ", cards approved " + c.approved,
@@ -773,7 +774,7 @@ async function askData(env, tz) {
   lines.push("Days are UTC, newest first. Counts are anonymous.");
   for (const u of rows) {
     const r = u.reactions || {}, dn = Object.entries(u.done || {}).map(([k, v]) => (DECK_TITLES[k] || k) + " " + v).join(", ");
-    lines.push(u.day + ": visits " + (u.visits || 0) + "; cards done " + (dn || "none") + "; breathing sessions " + (u.breaths || 0) + "; memory games " + (u.games || 0) + "; messages " + (u.messages || 0) + "; reactions helpful " + (r.helpful || 0) + ", tried " + (r.tried || 0) + ", need help " + (r.help || 0) + "; AI drafts " + (u.drafts || 0));
+    lines.push(u.day + ": visits " + (u.visits || 0) + "; cards done " + (dn || "none") + "; breathing sessions " + (u.breaths || 0) + "; games started " + (u.games || 0) + "; messages " + (u.messages || 0) + "; reactions helpful " + (r.helpful || 0) + ", tried " + (r.tried || 0) + ", need help " + (r.help || 0) + "; AI drafts " + (u.drafts || 0));
   }
   const w1 = await usageTotals(env, 7), w2 = await usageTotals(env, 14);
   lines.push("Last 7 days: " + usageLines(w1).join(" | "));
