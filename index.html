@@ -114,7 +114,8 @@ h1 span { color: var(--accent); }
 .mark { position: absolute; right: -14px; bottom: 6px; width: 170px; height: 170px; color: var(--accent); opacity: .13; transform: rotate(-12deg); pointer-events: none; transition: opacity .3s; }
 .mark svg { width: 100%; height: 100%; }
 .card-top, .text, .card-foot { position: relative; }
-.card-foot { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 40px; }
+.card-foot .try { white-space: nowrap; }
 .try { display: inline-flex; align-items: center; gap: 8px; font: 700 1.05rem var(--display); color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 999px; padding: 9px 16px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .try[hidden] { display: none; }
 .seenbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -175,6 +176,21 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .tally { margin: 0; color: var(--muted); font-size: 1.05rem; }
 .foot { border-top: 1.5px solid var(--line); padding-top: 14px; font-size: 1.05rem; display: flex; gap: 8px; flex-wrap: wrap; }
 .foot a { color: var(--ink); }
+.breathbtn { display: none; }
+.breathbtn.show { display: inline-flex; }
+.bpanel { margin: 14px 0 4px; padding: 18px 16px 16px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); text-align: center; }
+.bpanel[hidden] { display: none; }
+.borb-wrap { width: 230px; height: 230px; margin: 0 auto; display: grid; place-items: center; }
+.borb { width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center; align-content: center; gap: 2px; color: var(--on-accent); font: 800 1.05rem var(--display); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 55%, #fff), var(--accent)); box-shadow: 0 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 0 34px color-mix(in srgb, var(--accent) 8%, transparent); transition: transform 4s ease-in-out; }
+.borb small { font: 700 1.5rem var(--display); font-variant-numeric: tabular-nums; line-height: 1; }
+.bpats { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 10px 0 12px; }
+.bpats button { font: 700 .95rem var(--display); color: var(--ink); background: transparent; border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+.bpats button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.bpats button:disabled { opacity: .5; cursor: default; }
+.bgo { display: flex; gap: 10px; justify-content: center; }
+.bgo .btn { flex: 0 1 200px; }
+.bnote { margin: 10px 0 0; font-size: .9rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .borb { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .card.deal { animation: none; } body, .deck, .chip, .btn, .bar i, .mark { transition: none; } }
 @media (max-width: 380px) { .deck { font-size: .92rem; padding: 10px 4px; } }
 </style>
@@ -210,6 +226,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
       <div class="card-foot">
         <button class="try" id="try" hidden>Try it now · 1 min</button>
         <button class="try" id="seeRecipe" hidden aria-expanded="false">See recipe</button>
+        <button class="try breathbtn" id="breathOpen" aria-expanded="false" aria-controls="bpanel">Breathe with me</button>
         <span class="cheer" id="cheer" aria-live="polite"></span>
       </div>
     </section>
@@ -219,6 +236,13 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
     <button class="btn" id="done" aria-pressed="false">Mark as done</button>
     <button class="btn ghost" id="copy">Copy to send</button>
   </div>
+  <section class="bpanel" id="bpanel" aria-label="Breathe with me" hidden>
+    <div class="borb-wrap"><div class="borb" id="borb" aria-hidden="true"><span id="bphase">Ready</span><small id="bcount"></small></div></div>
+    <p class="sr" id="bstatus" role="status" aria-live="polite" style="position:absolute;left:-9999px">&nbsp;</p>
+    <div class="bpats" id="bpats" role="group" aria-label="Pattern"></div>
+    <div class="bgo"><button type="button" class="btn" id="bgo">Start</button><button type="button" class="btn ghost" id="bclose">Close</button></div>
+    <p class="bnote" id="bnote">Gentle breathing. Stop any time. If you feel dizzy, breathe normally.</p>
+  </section>
   <p class="status" id="msg" aria-live="polite"></p>
   <p class="tally" id="tally"></p>
   <button type="button" class="linkbtn" id="progToggle" aria-expanded="false" aria-controls="progress">Your progress</button>
@@ -284,6 +308,8 @@ const FR = {
   "This message link needs the Sensee message service, which isn't switched on yet.": "Ce lien de message nécessite le service de messages Sensee, qui n'est pas encore activé.",
   "This message has expired or was removed.": "Ce message a expiré ou a été retiré.",
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
+  "Breathe with me": "Respirez avec moi", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
+  "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
   "You will need:": "Il vous faut :", "Steps:": "Étapes :"
 };
 const KIND_FR = { Do: "Faire", Notice: "Observer", Thank: "Remercier", Fact: "Saviez-vous", Move: "Bouger", Mindset: "État d'esprit", Habit: "Habitude", Reflect: "Réfléchir", Breathe: "Respirer", Ground: "Ancrer", Soften: "Détendre", Reset: "Recentrer", Add: "Ajouter", Unwind: "Apaiser", Focus: "Concentration", Recall: "Se rappeler", Pause: "Pause", Reach: "Contacter", Ask: "Demander", Listen: "Écouter", Share: "Partager", Dim: "Tamiser", Room: "Chambre", Sip: "Siroter", Savour: "Savourer", Prep: "Préparer", Feel: "Ressentir", Cook: "Cuisiner" };
@@ -373,6 +399,64 @@ function readMsg(q) {
 function localDay(n) { n = n || new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); }
 function today() { return localDay(); }
 
+/* Breathe with me: a guided breathing orb that grows on the inhale and settles on the exhale. */
+const BPATS = [
+  { id: "calm", n: "Calm 5-5", p: [["Inhale", 5, 1], ["Exhale", 5, 0]] },
+  { id: "box", n: "Box 4-4-4-4", p: [["Inhale", 4, 1], ["Hold", 4, 1], ["Exhale", 4, 0], ["Hold", 4, 0]] },
+  { id: "478", n: "4-7-8", p: [["Inhale", 4, 1], ["Hold", 7, 1], ["Exhale", 8, 0]] }
+];
+let bPat = "calm", bRun = false, bTimer = null, bCd = null, bStep = 0, bStartAt = 0;
+try { const v = localStorage.getItem("sgt-bpat"); if (BPATS.some(x => x.id === v)) bPat = v; } catch (e) {}
+const bReduce = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function bPatLabel(x) { return x.id === "calm" ? t("Calm") + " 5-5" : x.id === "box" ? t("Box") + " 4-4-4-4" : "4-7-8"; }
+function bDrawPats() {
+  const box = $("bpats"); box.textContent = "";
+  BPATS.forEach(x => { const b = document.createElement("button"); b.type = "button"; b.textContent = bPatLabel(x); b.setAttribute("aria-pressed", String(x.id === bPat)); b.disabled = bRun;
+    b.addEventListener("click", () => { bPat = x.id; try { localStorage.setItem("sgt-bpat", bPat); } catch (e) {} bDrawPats(); }); box.appendChild(b); });
+}
+function bText() {
+  $("bgo").textContent = t(bRun ? "Stop" : "Start"); $("bclose").textContent = t("Close"); $("bnote").textContent = t("Gentle breathing. Stop any time. If you feel dizzy, breathe normally.");
+  $("bpanel").setAttribute("aria-label", t("Breathe with me")); $("breathOpen").textContent = t("Breathe with me");
+  if (!bRun) $("bphase").textContent = t("Ready");
+  bDrawPats();
+}
+function bLoop() {
+  const pat = BPATS.find(x => x.id === bPat).p, s = pat[bStep % pat.length], o = $("borb");
+  o.style.transitionDuration = (s[0] === "Hold" || bReduce() ? 0 : s[1]) + "s";
+  if (s[0] === "Inhale") o.style.transform = bReduce() ? "none" : "scale(1.7)";
+  if (s[0] === "Exhale") o.style.transform = "scale(1)";
+  $("bphase").textContent = t(s[0]); $("bstatus").textContent = t(s[0]);
+  let n = s[1]; $("bcount").textContent = n;
+  clearInterval(bCd); bCd = setInterval(() => { n--; if (n > 0) $("bcount").textContent = n; }, 1000);
+  bTimer = setTimeout(() => { bStep++; bLoop(); }, s[1] * 1000);
+}
+function bStop(finish) {
+  if (!bRun) return;
+  bRun = false; clearTimeout(bTimer); clearInterval(bCd);
+  const secs = (Date.now() - bStartAt) / 1000, o = $("borb");
+  o.style.transitionDuration = bReduce() ? "0s" : "1s"; o.style.transform = "scale(1)"; $("bcount").textContent = "";
+  bText();
+  if (finish && secs >= TRY_SECONDS && current && TRY_KINDS.indexOf(current[0]) >= 0) {
+    $("cheer").textContent = t("Nicely done. That counts.");
+    const di = dailyIdx(); if (di >= 0 && isTodayCard()) setDone(di, true);
+  }
+}
+function bStart() { bRun = true; bStep = 0; bStartAt = Date.now(); bText(); bLoop(); }
+$("bgo").addEventListener("click", () => { if (bRun) bStop(true); else { stopTimer(); bStart(); } });
+$("bclose").addEventListener("click", () => { bStop(true); $("bpanel").hidden = true; $("breathOpen").setAttribute("aria-expanded", "false"); });
+$("breathOpen").addEventListener("click", () => {
+  const open = $("bpanel").hidden; if (!open) { bStop(true); }
+  $("bpanel").hidden = !open; $("breathOpen").setAttribute("aria-expanded", String(open)); if (open) { bText(); $("bpanel").scrollIntoView({ block: "nearest", behavior: bReduce() ? "auto" : "smooth" }); }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) bStop(false); });
+/* The button shows on Calm cards and on any breathing card. */
+function bSync() {
+  const show = !!current && (deckId === "calm" || current[0] === "Breathe");
+  $("breathOpen").classList.toggle("show", show);
+  if (!show) { bStop(false); $("bpanel").hidden = true; $("breathOpen").setAttribute("aria-expanded", "false"); }
+  $("breathOpen").textContent = t("Breathe with me");
+}
+
 /* One-minute "Try it now" timer on cards that ask you to do something. */
 let tick = null, left = 0;
 const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -425,7 +509,7 @@ function render(c) {
   $("text").textContent = loc(c)[1];
   showRecipe(false);
   $("mark").innerHTML = markSvg(KIND_ICON[c[0]]);
-  resetTry();
+  resetTry(); bSync();
   $("msg").textContent = "";
   const card = $("card"); card.classList.remove("deal"); void card.offsetWidth; card.classList.add("deal");
 }
@@ -707,6 +791,7 @@ function applyStatic() {
   set("rNote", "Swap anything you are allergic to or avoiding."); set("copy", "Copy to send"); set("seenClear", "Clear list"); set("seenNote", "Saved on this device only.");
   set("fPrac", "For practitioners"); set("fFeed", "Send feedback");
   $("back").textContent = "‹ " + t("Today's card"); showPrac(); $("progToggle").textContent = t("Your progress"); $("progress").setAttribute("aria-label", t("Your progress"));
+  bText(); $("breathOpen").textContent = t("Breathe with me");
   $("rxHelpful").textContent = "\u{1F44D} " + t("Helpful"); $("rxTried").textContent = "✅ " + t("Tried it"); $("rxHelp").textContent = "\u{1F64B} " + t("Need a hand");
 }
 $("lang").addEventListener("click", () => {
