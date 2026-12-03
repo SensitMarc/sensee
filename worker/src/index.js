@@ -4,13 +4,13 @@ import { EmailMessage } from "cloudflare:email";   // only used when a MAIL (sen
 // Every route, with who may call it. Send "Authorization: Bearer <token>" where a token is needed.
 //
 // Public (no token)
-//   GET    /m/:id               -> { text, from, clinic, to, deck, react }   (from and clinic come from the practitioner's account, not from the sender)
+//   GET    /m/:id               -> { text, from, clinic, to, deck, breathe, react }   (from and clinic come from the practitioner's account, not from the sender)
 //   POST   /m/:id/react         { r: "helpful"|"tried"|"help" } -> { ok, react }
 //   GET    /cards               -> approved extra cards, per deck (cached 5 min)
 //   POST   /u                   { e: "visit" } or { e: "breath" } or { e: "done", deck } -> 204   (anonymous usage counts, no identifiers)
 //
 // Practitioner (token = access code "pid.secret")
-//   POST   /messages            { text, to?, deck } -> { id, expires }   (50/day, text max 400 chars, kept 1 day)
+//   POST   /messages            { text, to?, deck, breathe? } -> { id, expires }   (50/day, text max 400 chars, kept 1 day)
 //   GET    /messages            -> [{ id, to, deck, created, expires, react? }], newest first
 //   DELETE /messages/:id
 //   POST   /draft               { note, to? } -> { drafts: [3 strings], left }   (20/day, needs the Workers AI binding "AI")
@@ -137,7 +137,7 @@ const worker = {
         const m = await getJson(env, key);
         if (!m) return out({ error: "not_found" }, 404);
         if (Date.now() - m.created > MAX_AGE_MS) { await env.SENSEE.delete(key); return out({ error: "not_found" }, 404); }
-        return out({ text: m.text, from: m.from, clinic: m.clinic || "", to: m.to, deck: m.deck, react: m.react || [] });
+        return out({ text: m.text, from: m.from, clinic: m.clinic || "", to: m.to, deck: m.deck, breathe: !!m.breathe, react: m.react || [] });
       }
 
       // ---- public: approved extra cards, merged into the decks by the site
@@ -437,7 +437,7 @@ const worker = {
           await env.SENSEE.put(key, String(used + 1), { expirationTtl: 172800 });
           const id = randomId(8);
           const created = Date.now();
-          await env.SENSEE.put("m:" + id, JSON.stringify({ pid: who.pid, from: who.name, clinic: who.clinic, to, text, deck, created }), { expirationTtl: TTL_SECONDS });
+          await env.SENSEE.put("m:" + id, JSON.stringify({ pid: who.pid, from: who.name, clinic: who.clinic, to, text, deck, created, breathe: body.breathe === true }), { expirationTtl: TTL_SECONDS });
           const idx = liveIndex((await getJson(env, "idx:" + who.pid)) || []);
           idx.push({ id, to, deck, created, expires: created + MAX_AGE_MS });
           // The index key expires on its own too, so client first names never outlive the newest message.

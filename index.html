@@ -98,7 +98,9 @@ h1 span { color: var(--accent); }
 .bhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .bnt { padding: 2px 6px !important; min-height: 36px; font-size: .92rem !important; font-weight: 600 !important; color: var(--muted) !important; }
 .banner.collapsed { padding-top: 4px; padding-bottom: 4px; }
-.banner.collapsed #bannerText, .banner.collapsed .react { display: none; }
+.banner.collapsed #bannerText, .banner.collapsed .react, .banner.collapsed .bnbreathe { display: none; }
+.bnbreathe { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; font: 700 .98rem var(--display); color: var(--on-accent); background: var(--accent); border: 0; border-radius: 999px; padding: 8px 18px; min-height: 44px; cursor: pointer; }
+.bnbreathe[hidden] { display: none; }
 .banner b { font: 800 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .banner p { margin: 0; font-weight: 500; font-size: 1.02rem; line-height: 1.45; }
 .react { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
@@ -228,7 +230,7 @@ main > #progToggle { align-self: center; }
     <p class="prac" id="prac" hidden><span id="pracText"></span> <button type="button" class="linkbtn" id="pracX">Remove</button></p>
   </header>
 
-  <div class="banner" id="banner" hidden><div class="bhead"><b id="bannerTitle"></b><button type="button" class="linkbtn bnt" id="bnToggle" aria-expanded="true" aria-controls="bannerText">Hide</button></div><p id="bannerText"></p><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">Helpful</button><button type="button" data-r="tried" id="rxTried">Tried it</button><button type="button" data-r="help" id="rxHelp">Need a hand</button><small id="reactMsg" role="status"></small></div></div>
+  <div class="banner" id="banner" hidden><div class="bhead"><b id="bannerTitle"></b><button type="button" class="linkbtn bnt" id="bnToggle" aria-expanded="true" aria-controls="bannerText">Hide</button></div><p id="bannerText"></p><button type="button" class="bnbreathe" id="bnBreathe" hidden>Breathe now</button><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">Helpful</button><button type="button" data-r="tried" id="rxTried">Tried it</button><button type="button" data-r="help" id="rxHelp">Need a hand</button><small id="reactMsg" role="status"></small></div></div>
 
   <button type="button" class="breathhome" id="breathHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" opacity=".55"/><circle cx="12" cy="12" r="10.8" opacity=".3"/></svg><span id="breathHomeT">Breathe</span> <small id="breathHomeS">1 to 5 min</small></button>
   <p class="decklabel" id="deckLabel">One small thing a day in each category. Pick one to try.</p>
@@ -341,7 +343,7 @@ const FR = {
   "This message link needs the Sensee message service, which isn't switched on yet.": "Ce lien de message nécessite le service de messages Sensee, qui n'est pas encore activé.",
   "This message has expired or was removed.": "Ce message a expiré ou a été retiré.",
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
-  "Breathe with me": "Respirez avec moi", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
+  "Breathe with me": "Respirez avec moi", "Breathe now": "Respirer maintenant", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
   "You will need:": "Il vous faut :", "Steps:": "Étapes :"
 };
@@ -426,7 +428,7 @@ function readMsg(q) {
   if (!q) return;
   const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
   const m = clean(q.get("m"), 400);
-  if (m) LINK_MSG = { text: m, from: clean(q.get("f"), 40), to: clean(q.get("t"), 40) };
+  if (m) LINK_MSG = { text: m, from: clean(q.get("f"), 40), to: clean(q.get("t"), 40), breathe: q.get("b") === "1" };
 }
 
 function localDay(n) { n = n || new Date(); return n.getFullYear() + "-" + String(n.getMonth() + 1).padStart(2, "0") + "-" + String(n.getDate()).padStart(2, "0"); }
@@ -769,7 +771,8 @@ function openDeck(id, first, pid) {
     $("reactAsk").textContent = LINK_MSG.from ? (LANG === "fr" ? "Faites savoir \u00e0 " + LINK_MSG.from + " :" : "Let " + LINK_MSG.from + " know:") : t("Let them know:");
     rx.querySelectorAll("button").forEach(b => { const on = (LINK_MSG.react || []).indexOf(b.dataset.r) >= 0; b.setAttribute("aria-pressed", on); });
   }
-  bnApply();
+  $("bnBreathe").hidden = !(LINK_MSG && LINK_MSG.breathe && !$("banner").hidden); $("bnBreathe").textContent = t("Breathe now");
+  showPrac(); bnApply();
   renderDecks(); showToday();
 }
 /* The practitioner message can be folded away to a single line. A hidden message stays hidden for that link on this device. */
@@ -779,6 +782,7 @@ function bnApply() {
   const h = bnHidden(); $("banner").classList.toggle("collapsed", h);
   $("bnToggle").textContent = t(h ? "Show" : "Hide"); $("bnToggle").setAttribute("aria-expanded", String(!h));
 }
+$("bnBreathe").addEventListener("click", bOpen);
 $("bnToggle").addEventListener("click", () => {
   const h = !bnHidden();
   if (LINK_MSG && LINK_MSG.id) { try { if (h) localStorage.setItem("sgt-mhide", LINK_MSG.id); else localStorage.removeItem("sgt-mhide"); } catch (e) {} } else bnSession = h;
@@ -819,7 +823,8 @@ function showPrac() {
   let p = null;
   try { p = JSON.parse(localStorage.getItem(PRAC_KEY) || "null"); } catch (e) {}
   const ok = p && typeof p.name === "string" && p.name;
-  $("prac").hidden = !ok; if (!ok) return;
+  const inBanner = !!(LINK_MSG && LINK_MSG.from && LINK_MSG.from === (p && p.name) && !$("banner").hidden);
+  $("prac").hidden = !ok || inBanner; if (!ok) return;
   $("pracText").textContent = t("Shared by") + " " + p.name + (typeof p.clinic === "string" && p.clinic ? " \u00b7 " + p.clinic : "");
   $("pracX").textContent = t("Remove"); $("pracX").setAttribute("aria-label", t("Remove") + ": " + p.name);
 }
@@ -837,7 +842,7 @@ async function loadStored(id) {
     if (!r.ok) throw new Error("bad status");
     const m = await r.json();
     const clean = (v, n) => String(v || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
-    LINK_MSG = { id: id, text: clean(m.text, 400), from: clean(m.from, 60), to: clean(m.to, 40), react: Array.isArray(m.react) ? m.react : [] };
+    LINK_MSG = { id: id, text: clean(m.text, 400), from: clean(m.from, 60), to: clean(m.to, 40), breathe: m.breathe === true, react: Array.isArray(m.react) ? m.react : [] };
     if (LINK_MSG.from) { try { localStorage.setItem(PRAC_KEY, JSON.stringify({ name: LINK_MSG.from, clinic: clean(m.clinic, 60) })); } catch (e) {} showPrac(); }
     const dk = deckAlias(m.deck);
     return ["mind", "movement", "calm", "nourish", "sleep", "connect"].indexOf(dk) >= 0 ? dk : "mind";
