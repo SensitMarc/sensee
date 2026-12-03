@@ -210,6 +210,25 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .bweek { margin: 10px 0 0; font: 700 1rem var(--display); color: var(--ink); }
 .bnote { margin: 6px 0 0; font-size: .88rem; color: var(--muted); }
 body.bopen { overflow: hidden; }
+.gwords { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 6px; margin: 18px 0 8px; font: 800 1.7rem var(--display); }
+.gwords .w { background: var(--surface); border: 1.5px solid var(--line); border-radius: 16px; padding: 10px 16px; box-shadow: var(--shadow); }
+.gwords .g { display: inline-flex; align-items: center; gap: 6px; }
+.gwords .arr { color: var(--accent); font-size: 1.3rem; }
+.gtext { margin: 8px 0; font: 600 1.15rem/1.4 var(--display); }
+.gsub { margin: 4px 0 12px; color: var(--muted); }
+.gbar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 14px auto 6px; max-width: 280px; }
+.gbar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.gchoices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 16px 0 6px; }
+.gchip { font: 700 1.05rem var(--display); color: var(--ink); background: var(--surface); border: 2px solid var(--line); border-radius: 14px; padding: 10px 16px; min-height: 48px; cursor: pointer; }
+.gchip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); }
+.gchip.ok { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--surface)); cursor: default; }
+.gchip.miss { border-style: dashed; color: var(--muted); cursor: default; }
+.gcount { color: var(--muted); font: 600 .95rem var(--body); min-height: 1.4em; }
+.gmore { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0 6px; }
+.gmore .btn { flex: 0 1 220px; }
+.gwords[hidden], .gbar[hidden], .gchoices[hidden] { display: none; }
+.gameopen { display: none; }
+.gameopen.show { display: inline-flex; }
 @media (prefers-reduced-motion: reduce) { .borb { transition: none; } }
 main > .status { margin-top: -20px; }
 main > .tally { margin-top: -16px; }
@@ -254,7 +273,8 @@ main > #progToggle { align-self: center; }
       <div class="card-foot">
         <button class="try" id="try" hidden>Try it now · 1 min</button>
         <button class="try" id="seeRecipe" hidden aria-expanded="false">See recipe</button>
-        <button class="try breathbtn" id="breathOpen" aria-expanded="false" aria-controls="bpanel">Breathe with me</button>
+        <button class="try breathbtn" id="breathOpen" aria-expanded="false" aria-controls="bov">Breathe with me</button>
+        <button class="try gameopen" id="gameOpen" aria-controls="gov">Memory game · 2 min</button>
         <span class="cheer" id="cheer" aria-live="polite"></span>
       </div>
     </section>
@@ -289,6 +309,19 @@ main > #progToggle { align-self: center; }
   <p class="note" id="note" hidden></p>
   <footer class="foot"><a href="share.html" id="fPrac">For practitioners</a> <span aria-hidden="true">·</span> <a href="mailto:hello@sensee.ca" id="fFeed">Send feedback</a></footer>
 </main>
+<div class="bov" id="gov" role="dialog" aria-modal="true" aria-labelledby="gtitle" hidden>
+  <div class="btop"><h2 id="gtitle">Memory link</h2><button type="button" class="bx" id="gclose">Close</button></div>
+  <div class="bbody">
+    <p class="gtext" id="gtext"></p>
+    <p class="gsub" id="gsub"></p>
+    <div class="gwords" id="gwords" hidden></div>
+    <div class="gbar" id="gbar" hidden><i id="gbari"></i></div>
+    <div class="gchoices" id="gchoices" role="group" aria-labelledby="gtext" hidden></div>
+    <p class="gcount" id="gcount" aria-live="polite"></p>
+    <div class="gmore" id="gmore"></div>
+    <p class="bnote" id="gnote">A gentle practice, not a test. Nothing is saved.</p>
+  </div>
+</div>
 <div class="bov" id="bov" role="dialog" aria-modal="true" aria-labelledby="btitle" hidden>
   <div class="btop"><h2 id="btitle">Breathe</h2><button type="button" class="bx" id="bclose">Close</button></div>
   <div class="bbody">
@@ -345,6 +378,13 @@ const FR = {
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
   "Breathe with me": "Respirez avec moi", "Breathe now": "Respirer maintenant", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
+  "Memory game \u00b7 2 min": "Jeu de m\u00e9moire \u00b7 2 min", "Memory link": "Lien de m\u00e9moire", "Link it, then recall it.": "Reliez-les, puis rappelez-vous.",
+  "You will see a few words. Picture them together in one silly scene, then pick them back. No score, just practice.": "Vous verrez quelques mots. Imaginez-les ensemble dans une sc\u00e8ne dr\u00f4le, puis retrouvez-les. Pas de score, juste de la pratique.",
+  "Make one silly picture that links them in order.": "Faites une image dr\u00f4le qui les relie dans l'ordre.", "Round": "Manche", "I'm ready": "Je suis pr\u00eat",
+  "Which words did you see?": "Quels mots avez-vous vus ?", "Pick": "Choisissez", "Check": "V\u00e9rifier", "Every word.": "Tous les mots.", "of": "sur", "Lovely linking.": "Beau travail de liaison.",
+  "Your brain picked up the pictures.": "Votre cerveau a retenu les images.", "That is normal. Sillier pictures stick better.": "C'est normal. Les images plus dr\u00f4les restent mieux.",
+  "missed": "manqu\u00e9", "Another round": "Une autre manche", "That is enough for today. A rested memory works best.": "C'est assez pour aujourd'hui. Une m\u00e9moire repos\u00e9e fonctionne mieux.",
+  "A gentle practice, not a test. Nothing is saved.": "Une pratique douce, pas un test. Rien n'est enregistr\u00e9.",
   "You will need:": "Il vous faut :", "Steps:": "Étapes :"
 };
 const KIND_FR = { Do: "Faire", Notice: "Observer", Thank: "Remercier", Fact: "Saviez-vous", Move: "Bouger", Mindset: "État d'esprit", Habit: "Habitude", Reflect: "Réfléchir", Breathe: "Respirer", Ground: "Ancrer", Soften: "Détendre", Reset: "Recentrer", Add: "Ajouter", Unwind: "Apaiser", Focus: "Concentration", Recall: "Se rappeler", Pause: "Pause", Reach: "Contacter", Ask: "Demander", Listen: "Écouter", Share: "Partager", Dim: "Tamiser", Room: "Chambre", Sip: "Siroter", Savour: "Savourer", Prep: "Préparer", Feel: "Ressentir", Cook: "Cuisiner" };
@@ -520,6 +560,68 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) bStop
 /* The small button on a card shows on Calm cards and on any breathing card. */
 function bSync() { $("breathOpen").classList.toggle("show", !!current && (deckId === "calm" || current[0] === "Breathe")); $("breathOpen").textContent = t("Breathe with me"); }
 
+/* Memory link (Mind deck): see a few words, picture them linked in one silly scene, then pick them back.
+   A gentle practice, not a test: nothing is scored against you or saved, and it stops after three rounds. */
+const GW_EN = ["teapot","moon","bicycle","lemon","umbrella","candle","bridge","penguin","guitar","mountain","cookie","ladder","rainbow","sandwich","lighthouse","banana","bell","kite","sock","pumpkin","whale","clock","key","tent","pear","drum","owl","spoon","cloud","apple","boat","book","hat","snowman","door","bucket","carrot","flower"];
+const GW_FR = ["th\u00e9i\u00e8re","lune","v\u00e9lo","citron","parapluie","bougie","pont","pingouin","guitare","montagne","biscuit","\u00e9chelle","arc-en-ciel","sandwich","phare","banane","cloche","cerf-volant","chaussette","citrouille","baleine","horloge","cl\u00e9","tente","poire","tambour","hibou","cuill\u00e8re","nuage","pomme","bateau","livre","chapeau","bonhomme de neige","porte","seau","carotte","fleur"];
+const gw = i => (LANG === "fr" ? GW_FR : GW_EN)[i];
+let gRound = 0, gN = 3, gSet = [], gPick = [], gPhase = "intro", gTimer = null, gUsed = [], gLastFocus = null, gStartAt = 0;
+function gShuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function gStopTimer() { if (gTimer) clearInterval(gTimer); gTimer = null; }
+function gBtn(label, cls, fn, disabled) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.disabled = !!disabled; b.addEventListener("click", fn); return b; }
+function gShow(parts) {   // which blocks are visible in this step
+  $("gwords").hidden = !parts.words; $("gbar").hidden = !parts.bar; $("gchoices").hidden = !parts.choices;
+}
+function gRender() {
+  gStopTimer(); const more = $("gmore"); more.textContent = ""; $("gcount").textContent = "";
+  $("gtitle").textContent = t("Memory link"); $("gclose").textContent = t("Close"); $("gnote").textContent = t("A gentle practice, not a test. Nothing is saved.");
+  if (gPhase === "intro") {
+    $("gtext").textContent = t("Link it, then recall it."); $("gsub").textContent = t("You will see a few words. Picture them together in one silly scene, then pick them back. No score, just practice.");
+    gShow({}); more.appendChild(gBtn(t("Start"), "btn", () => { gRound = 1; gN = 3; gUsed = []; usagePing({ e: "game" }); gStudy(); }));
+  } else if (gPhase === "study") {
+    $("gtext").textContent = t("Make one silly picture that links them in order."); $("gsub").textContent = t("Round") + " " + gRound + " / 3";
+    const box = $("gwords"); box.textContent = "";
+    gSet.forEach((i, k) => { const g = document.createElement("span"); g.className = "g"; if (k) { const a = document.createElement("span"); a.className = "arr"; a.setAttribute("aria-hidden", "true"); a.textContent = "\u2192"; g.appendChild(a); } const w = document.createElement("span"); w.className = "w"; w.textContent = gw(i); g.appendChild(w); box.appendChild(g); });
+    gShow({ words: true, bar: true });
+    const total = gN * 3000; gStartAt = Date.now(); $("gbari").style.width = "0%";
+    gTimer = setInterval(() => { const f = (Date.now() - gStartAt) / total; $("gbari").style.width = Math.min(100, f * 100) + "%"; if (f >= 1) gRecall(); }, 200);
+    more.appendChild(gBtn(t("I'm ready"), "btn", gRecall));
+  } else if (gPhase === "recall") {
+    $("gtext").textContent = t("Which words did you see?"); $("gsub").textContent = t("Pick") + " " + gN + ".";
+    const box = $("gchoices"); box.textContent = "";
+    gShuffle(gSet.concat(gDistract())).forEach(i => { const b = document.createElement("button"); b.type = "button"; b.className = "gchip"; b.textContent = gw(i); b.setAttribute("aria-pressed", "false"); b.dataset.i = i;
+      b.addEventListener("click", () => { const at = gPick.indexOf(i); if (at >= 0) gPick.splice(at, 1); else if (gPick.length < gN) gPick.push(i); box.querySelectorAll(".gchip").forEach(x => x.setAttribute("aria-pressed", String(gPick.indexOf(+x.dataset.i) >= 0))); $("gcount").textContent = gPick.length + " / " + gN; $("gcheck").disabled = gPick.length !== gN; }); box.appendChild(b); });
+    gShow({ choices: true }); const c = gBtn(t("Check"), "btn", gResult, true); c.id = "gcheck"; more.appendChild(c); $("gcount").textContent = "0 / " + gN;
+  } else if (gPhase === "result") {
+    const hit = gSet.filter(i => gPick.indexOf(i) >= 0).length, all = hit === gN;
+    $("gtext").textContent = all ? t("Every word.") + " " + t("Lovely linking.") : hit * 2 >= gN ? hit + " " + t("of") + " " + gN + ". " + t("Your brain picked up the pictures.") : hit + " " + t("of") + " " + gN + ". " + t("That is normal. Sillier pictures stick better.");
+    $("gsub").textContent = t("Round") + " " + gRound + " / 3";
+    const box = $("gchoices"); box.textContent = "";
+    gSet.forEach(i => { const ok = gPick.indexOf(i) >= 0, b = document.createElement("span"); b.className = "gchip " + (ok ? "ok" : "miss"); b.textContent = (ok ? "\u2713 " : "") + gw(i) + (ok ? "" : " \u00b7 " + t("missed")); box.appendChild(b); });
+    gShow({ choices: true });
+    if (gRound < 3) { if (all && gN < 6) gN++; more.appendChild(gBtn(t("Another round"), "btn", () => { gRound++; gStudy(); })); more.appendChild(gBtn(t("Done"), "btn ghost", gClose)); $("gcount").textContent = "";
+    } else { $("gcount").textContent = t("That is enough for today. A rested memory works best."); more.appendChild(gBtn(t("Done"), "btn", gClose)); }
+  }
+  const f = more.querySelector("button"); if (f) f.focus();
+}
+function gDistract() { const out = [], n = Math.min(gN + 1, 6); const pool = gShuffle(GW_EN.map((_, i) => i).filter(i => gSet.indexOf(i) < 0)); return pool.slice(0, n); }
+function gStudy() {
+  const pool = GW_EN.map((_, i) => i).filter(i => gUsed.indexOf(i) < 0); if (pool.length < gN * 2) gUsed = [];
+  gSet = gShuffle(GW_EN.map((_, i) => i).filter(i => gUsed.indexOf(i) < 0)).slice(0, gN); gUsed = gUsed.concat(gSet); gPick = []; gPhase = "study"; gRender();
+}
+function gRecall() { gPhase = "recall"; gRender(); }
+function gResult() { gPhase = "result"; gRender(); }
+function gOpen() { stopTimer(); gLastFocus = document.activeElement; gPhase = "intro"; $("gov").hidden = false; document.body.classList.add("bopen"); gRender(); }
+function gClose() { gStopTimer(); $("gov").hidden = true; document.body.classList.remove("bopen"); if (gLastFocus && gLastFocus.focus) { try { gLastFocus.focus(); } catch (e) {} } }
+$("gameOpen").addEventListener("click", gOpen); $("gclose").addEventListener("click", gClose);
+document.addEventListener("keydown", e => {
+  if ($("gov").hidden) return;
+  if (e.key === "Escape") { gClose(); return; }
+  if (e.key === "Tab") { const f = [...$("gov").querySelectorAll("button:not(:disabled)")].filter(x => x.offsetParent !== null); if (!f.length) return; const a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+});
+function gSync() { $("gameOpen").classList.toggle("show", !!current && deckId === "mind"); $("gameOpen").textContent = t("Memory game \u00b7 2 min"); if (!(deckId === "mind") && !$("gov").hidden) gClose(); }
+
 /* One-minute "Try it now" timer on cards that ask you to do something. */
 let tick = null, left = 0;
 const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -572,7 +674,7 @@ function render(c) {
   $("text").textContent = loc(c)[1];
   showRecipe(false);
   $("mark").innerHTML = markSvg(KIND_ICON[c[0]]);
-  resetTry(); bSync();
+  resetTry(); bSync(); gSync();
   $("msg").textContent = "";
   const card = $("card"); card.classList.remove("deal"); void card.offsetWidth; card.classList.add("deal");
 }
@@ -876,7 +978,7 @@ function applyStatic() {
 $("lang").addEventListener("click", () => {
   LANG = LANG === "fr" ? "en" : "fr";
   try { localStorage.setItem("sgt-lang", LANG); } catch (e) {}
-  applyStatic(); stopTimer();
+  applyStatic(); stopTimer(); if (!$("gov").hidden) gRender();
   quiet = true; try { openDeck(deckId, false, planId); } finally { quiet = false; }
   renderSeen(); showTally(); renderProgress();
 });
