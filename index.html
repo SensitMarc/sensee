@@ -95,6 +95,10 @@ h1 span { color: var(--accent); }
 .blurb { margin: -4px 0 0; color: var(--muted); font-size: .95rem; line-height: 1.4; }
 .banner { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-left: 4px solid var(--accent); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
 .banner[hidden] { display: none; }
+.bhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bnt { padding: 2px 6px !important; min-height: 36px; font-size: .92rem !important; font-weight: 600 !important; color: var(--muted) !important; }
+.banner.collapsed { padding-top: 4px; padding-bottom: 4px; }
+.banner.collapsed #bannerText, .banner.collapsed .react { display: none; }
 .banner b { font: 800 .8rem var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .banner p { margin: 0; font-weight: 500; font-size: 1.02rem; line-height: 1.45; }
 .react { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
@@ -217,7 +221,7 @@ body.bopen { overflow: hidden; }
     <p class="prac" id="prac" hidden><span id="pracText"></span> <button type="button" class="linkbtn" id="pracX">Remove</button></p>
   </header>
 
-  <div class="banner" id="banner" hidden><b id="bannerTitle"></b><p id="bannerText"></p><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">Helpful</button><button type="button" data-r="tried" id="rxTried">Tried it</button><button type="button" data-r="help" id="rxHelp">Need a hand</button><small id="reactMsg" role="status"></small></div></div>
+  <div class="banner" id="banner" hidden><div class="bhead"><b id="bannerTitle"></b><button type="button" class="linkbtn bnt" id="bnToggle" aria-expanded="true" aria-controls="bannerText">Hide</button></div><p id="bannerText"></p><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">Helpful</button><button type="button" data-r="tried" id="rxTried">Tried it</button><button type="button" data-r="help" id="rxHelp">Need a hand</button><small id="reactMsg" role="status"></small></div></div>
 
   <button type="button" class="breathhome" id="breathHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" opacity=".55"/><circle cx="12" cy="12" r="10.8" opacity=".3"/></svg><span id="breathHomeT">Breathe</span> <small id="breathHomeS">1 to 5 min</small></button>
   <p class="decklabel" id="deckLabel">One small thing a day in each category. Pick one to try.</p>
@@ -330,7 +334,7 @@ const FR = {
   "This message link needs the Sensee message service, which isn't switched on yet.": "Ce lien de message nécessite le service de messages Sensee, qui n'est pas encore activé.",
   "This message has expired or was removed.": "Ce message a expiré ou a été retiré.",
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
-  "Breathe with me": "Respirez avec moi", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
+  "Breathe with me": "Respirez avec moi", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
   "You will need:": "Il vous faut :", "Steps:": "Étapes :"
 };
@@ -758,8 +762,21 @@ function openDeck(id, first, pid) {
     $("reactAsk").textContent = LINK_MSG.from ? (LANG === "fr" ? "Faites savoir \u00e0 " + LINK_MSG.from + " :" : "Let " + LINK_MSG.from + " know:") : t("Let them know:");
     rx.querySelectorAll("button").forEach(b => { const on = (LINK_MSG.react || []).indexOf(b.dataset.r) >= 0; b.setAttribute("aria-pressed", on); });
   }
+  bnApply();
   renderDecks(); showToday();
 }
+/* The practitioner message can be folded away to a single line. A hidden message stays hidden for that link on this device. */
+let bnSession = false;
+function bnHidden() { if (LINK_MSG && LINK_MSG.id) { try { return localStorage.getItem("sgt-mhide") === LINK_MSG.id; } catch (e) {} } return bnSession; }
+function bnApply() {
+  const h = bnHidden(); $("banner").classList.toggle("collapsed", h);
+  $("bnToggle").textContent = t(h ? "Show" : "Hide"); $("bnToggle").setAttribute("aria-expanded", String(!h));
+}
+$("bnToggle").addEventListener("click", () => {
+  const h = !bnHidden();
+  if (LINK_MSG && LINK_MSG.id) { try { if (h) localStorage.setItem("sgt-mhide", LINK_MSG.id); else localStorage.removeItem("sgt-mhide"); } catch (e) {} } else bnSession = h;
+  bnApply();
+});
 $("done").addEventListener("click", () => { const i = dailyIdx(); if (i >= 0 && isTodayCard()) setDone(i, !DAILY.done[i]); });
 $("try").addEventListener("click", runTry);
 $("back").addEventListener("click", () => showToday());
