@@ -184,10 +184,16 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .foot a { color: var(--ink); }
 .breathbtn { display: none; }
 .breathbtn.show { display: inline-flex; }
-.breathhome { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; font: 700 1rem var(--display); color: var(--ink); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 999px; padding: 8px 16px 8px 12px; min-height: 44px; cursor: pointer; }
-.breathhome:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.breathhome svg { width: 20px; height: 20px; flex: none; color: var(--accent); }
-.breathhome small { font: 500 .88rem var(--body); color: var(--muted); }
+.breathhome { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: -10px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; padding: 10px 16px 10px 14px; min-height: 66px; border-radius: 22px; border: 1.5px solid color-mix(in srgb, var(--accent) 38%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), color-mix(in srgb, var(--accent) 7%, var(--surface))); box-shadow: var(--shadow); transition: transform .15s, border-color .2s; }
+.breathhome:hover { border-color: var(--accent); }
+.breathhome:active { transform: scale(.985); }
+.bh-orb { flex: none; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 50%, #fff), var(--accent)); box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 18%, transparent), 0 0 0 14px color-mix(in srgb, var(--accent) 8%, transparent); animation: bhBreath 8s ease-in-out infinite; }
+@keyframes bhBreath { 0%, 100% { transform: scale(.8); } 50% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .bh-orb { animation: none; } .breathhome { transition: none; } }
+.bh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bh-text b { font: 800 1.15rem var(--display); }
+.bh-text small { font: 500 .9rem var(--body); color: var(--muted); }
+.bh-go { flex: none; width: 22px; height: 22px; color: var(--accent); }
 .bov { position: fixed; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; align-items: center; padding: max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom)); }
 .bov[hidden] { display: none; }
 .bov .btop { width: 100%; max-width: 460px; display: flex; align-items: center; justify-content: space-between; }
@@ -256,7 +262,7 @@ main > #progToggle { align-self: center; }
 
   <div class="banner" id="banner" hidden><div class="bhead"><b id="bannerTitle"></b><button type="button" class="linkbtn bnt" id="bnToggle" aria-expanded="true" aria-controls="bannerText">Hide</button></div><p id="bannerText"></p><button type="button" class="bnbreathe" id="bnBreathe" hidden>Breathe now</button><div class="react" id="react" hidden><span id="reactAsk">Let them know:</span><button type="button" data-r="helpful" id="rxHelpful">Helpful</button><button type="button" data-r="tried" id="rxTried">Tried it</button><button type="button" data-r="help" id="rxHelp">Need a hand</button><small id="reactMsg" role="status"></small></div></div>
 
-  <button type="button" class="breathhome" id="breathHome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5" opacity=".55"/><circle cx="12" cy="12" r="10.8" opacity=".3"/></svg><span id="breathHomeT">Breathe</span> <small id="breathHomeS">1 to 5 min</small></button>
+  <button type="button" class="breathhome" id="breathHome"><span class="bh-orb" aria-hidden="true"></span><span class="bh-text"><b id="breathHomeT">Breathe</b><small id="breathHomeS">A calm minute, anywhere</small></span><svg class="bh-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <p class="decklabel" id="deckLabel">One small thing a day in each category. Pick one to try.</p>
   <div class="decks" role="group" aria-labelledby="deckLabel" id="decks"></div>
   <p class="blurb" id="blurb"></p>
@@ -381,7 +387,7 @@ const FR = {
   "This message link needs the Sensee message service, which isn't switched on yet.": "Ce lien de message nécessite le service de messages Sensee, qui n'est pas encore activé.",
   "This message has expired or was removed.": "Ce message a expiré ou a été retiré.",
   "Couldn't load the message. Check your connection and open the link again.": "Impossible de charger le message. Vérifiez votre connexion et rouvrez le lien.",
-  "Breathe with me": "Respirez avec moi", "Breathe now": "Respirer maintenant", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "1 to 5 min": "1 à 5 min", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
+  "Breathe with me": "Respirez avec moi", "Breathe now": "Respirer maintenant", "Hide": "Masquer", "Show": "Afficher", "Breathe": "Respirer", "A calm minute, anywhere": "Une minute de calme, partout", "Pattern": "Rythme", "Length": "Durée", "Long exhale": "Expiration longue", "Soft vibration at the end": "Légère vibration à la fin", "This week": "Cette semaine", "Well done": "Bravo", "Inhale": "Inspirez", "Hold": "Retenez", "Exhale": "Expirez", "Ready": "Prêt", "Start": "Commencer", "Close": "Fermer", "Calm": "Calme", "Box": "Carré",
   "Gentle breathing. Stop any time. If you feel dizzy, breathe normally.": "Respiration douce. Arrêtez quand vous voulez. En cas d'étourdissement, respirez normalement.",
   "Memory game \u00b7 2 min": "Jeu de m\u00e9moire \u00b7 2 min", "Move roulette": "Roulette du mouvement", "Move game \u00b7 2 min": "Jeu de mouvement \u00b7 2 min", "Five senses": "Cinq sens", "Calm game \u00b7 2 min": "Jeu calme \u00b7 2 min",
   "Rainbow plate": "Assiette arc-en-ciel", "Plate game \u00b7 1 min": "Jeu d'assiette \u00b7 1 min", "Lantern wind-down": "Lanternes du soir", "Wind-down \u00b7 2 min": "Retour au calme \u00b7 2 min", "Kind message": "Message bienveillant", "Kind message \u00b7 1 min": "Message bienveillant \u00b7 1 min",
@@ -524,7 +530,7 @@ function bText() {
   $("bpl").textContent = t("Pattern"); $("bdl").textContent = t("Length"); $("bvibT").textContent = t("Soft vibration at the end");
   if (!bRun) $("bphase").textContent = t("Ready");
   const w = bWeekMin(); $("bweek").textContent = w > 0 ? t("This week") + ": " + w + " min" : "";
-  $("breathHomeT").textContent = t("Breathe"); $("breathHomeS").textContent = t("1 to 5 min"); $("breathOpen").textContent = t("Breathe with me");
+  $("breathHomeT").textContent = t("Breathe"); $("breathHomeS").textContent = t("A calm minute, anywhere"); $("breathOpen").textContent = t("Breathe with me");
   bPills($("bpats"), BPATS.map(x => ({ id: x.id, label: bPatLabel(x) })), bPat, id => { bPat = id; try { localStorage.setItem("sgt-bpat", id); } catch (e) {} bText(); });
   bPills($("bdurs"), BDURS.map(m => ({ id: m, label: m + " min" })), bDur, id => { bDur = id; try { localStorage.setItem("sgt-bdur", String(id)); } catch (e) {} bText(); });
 }
